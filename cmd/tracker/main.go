@@ -15,6 +15,7 @@ import (
 	"github.com/Galamatx/obsidian-study-tracker/internal/api"
 	"github.com/Galamatx/obsidian-study-tracker/internal/bot"
 	"github.com/Galamatx/obsidian-study-tracker/internal/config"
+	"github.com/Galamatx/obsidian-study-tracker/internal/notes"
 	"github.com/Galamatx/obsidian-study-tracker/internal/server"
 	"github.com/Galamatx/obsidian-study-tracker/internal/stats"
 	"github.com/Galamatx/obsidian-study-tracker/internal/storage"
@@ -80,7 +81,11 @@ func run() error {
 		return nil
 	})
 	if cfg.TelegramToken != "" {
-		tg, err := bot.New(cfg.TelegramToken, cfg.TelegramChatID, statsService, store, cfg.StreakSubject, now)
+		tg, err := bot.New(bot.Config{
+			Token:         cfg.TelegramToken,
+			ChatID:        cfg.TelegramChatID,
+			StreakSubject: cfg.StreakSubject,
+		}, statsService, store, notes.NewWriter(cfg.NotesDir), now)
 		if err != nil {
 			return fmt.Errorf("create bot: %w", err)
 		}

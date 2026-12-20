@@ -2,16 +2,20 @@ package bot
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/Galamatx/obsidian-study-tracker/internal/format"
+	"github.com/Galamatx/obsidian-study-tracker/internal/notes"
 	"github.com/Galamatx/obsidian-study-tracker/internal/parser"
 	"github.com/Galamatx/obsidian-study-tracker/internal/stats"
 )
 
 const help = `Я считаю часы учёбы по твоим заметкам.
+
+Чтобы записать часы, напиши: go 1.5h, french 30m
 
 /today — часы и задачи на сегодня
 /week — итоги недели
@@ -32,9 +36,28 @@ func (b *Bot) command(ctx context.Context, text string) (string, error) {
 		return b.week(ctx)
 	case "/streak":
 		return b.streak(ctx, arg)
-	default:
-		return help, nil
 	}
+
+	if subject, minutes, ok := parser.ParseEntry(text); ok {
+		return b.addTime(subject, minutes)
+	}
+	return help, nil
+}
+
+// addTime пишет в заметку, а не в базу. Базу потом обновит watcher,
+// как после обычной правки в Obsidian.
+func (b *Bot) addTime(subject string, minutes int) (string, error) {
+	total, err := b.notes.AddTime(b.now().Format(time.DateOnly), subject, minutes)
+	switch {
+	case errors.Is(err, notes.ErrBadSubject):
+		return "Не понял название предмета. Пиши просто: go 1.5h", nil
+	case errors.Is(err, notes.ErrTooMuch):
+		return "Получается больше 24 часов за день. Ничего не записал.", nil
+	case err != nil:
+		return "", err
+	}
+	return fmt.Sprintf("Записал: %s +%s\nСегодня всего: %s",
+		format.Title(subject), format.Minutes(minutes), format.Minutes(total)), nil
 }
 
 func (b *Bot) today(ctx context.Context) (string, error) {
@@ -69,7 +92,7 @@ func (b *Bot) week(ctx context.Context) (string, error) {
 
 func (b *Bot) streak(ctx context.Context, subject string) (string, error) {
 	if strings.TrimSpace(subject) == "" {
-		subject = b.streakSubject
+		subject = b.cfg.StreakSubject
 	}
 	streak, err := b.stats.Streak(ctx, subject, b.now())
 	if err != nil {

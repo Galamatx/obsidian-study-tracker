@@ -11,7 +11,7 @@ services:
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
-      - ${NOTES_DIR:?set NOTES_DIR in .env}:/notes:ro # заметки только читаем
+      - ${NOTES_DIR:?set NOTES_DIR in .env}:/notes # без :ro, потому что бот дописывает часы
       - tracker-data:/data
     ports:
       - "127.0.0.1:8080:8080" # снаружи компьютера порт не виден

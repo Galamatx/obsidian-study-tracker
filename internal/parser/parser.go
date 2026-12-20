@@ -86,6 +86,29 @@ func parseStudy(line string) (subject string, minutes int, ok bool) {
 	return subject, minutes, ok
 }
 
+// ParseEntry понимает короткую запись из чата: "go 1.5h", "go: 2h",
+// "system design 1h 30m".
+func ParseEntry(text string) (subject string, minutes int, ok bool) {
+	text = strings.TrimSpace(text)
+	if strings.Contains(text, "\n") {
+		return "", 0, false
+	}
+	if subject, minutes, ok := parseStudy(text); ok {
+		return subject, minutes, true
+	}
+
+	// Двоеточия нет, поэтому ищем пробел, после которого идёт время.
+	for i, r := range text {
+		if r != ' ' {
+			continue
+		}
+		if minutes, ok := parseMinutes(text[i:]); ok {
+			return NormalizeSubject(text[:i]), minutes, true
+		}
+	}
+	return "", 0, false
+}
+
 // NormalizeSubject сводит "go", "Go" и " GO " к одному предмету.
 // Запросы пользователя надо прогонять через неё же, иначе "Go" в базе не найдётся.
 func NormalizeSubject(s string) string {

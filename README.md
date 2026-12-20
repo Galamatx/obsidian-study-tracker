@@ -56,6 +56,8 @@ make docker-down
 2. Запусти сервис и напиши боту `/start`, он пришлёт номер чата.
 3. Впиши номер в `TELEGRAM_CHAT_ID` и перезапусти сервис. Остальным бот не отвечает.
 
+Чтобы записать часы, напиши `go 1.5h` или `french 30m`. Бот прибавит их к свойству `go_hours` в сегодняшней заметке, остальной текст не тронет.
+
 Команды: `/today`, `/week`, `/streak`, `/streak french`.
 
 ## API
@@ -82,6 +84,7 @@ flowchart LR
     watcher --> parser
     watcher --> storage[("SQLite")]
     storage --> stats
+    bot -->|go 1.5h| notes
     stats --> api["REST API"]
     stats --> web["Веб-страница"]
     stats --> bot["Telegram-бот"]
@@ -97,6 +100,7 @@ flowchart LR
 | `internal/config` | настройки из переменных окружения |
 | `internal/parser` | текст заметки → часы и задачи |
 | `internal/storage` | SQLite и миграции |
+| `internal/notes` | запись часов в заметку |
 | `internal/watcher` | первый скан и слежение за папкой |
 | `internal/stats` | день, неделя, серия |
 | `internal/api` | REST API в JSON |
@@ -114,5 +118,4 @@ make lint   # нужен golangci-lint v2
 
 ## Что дальше
 
-- [ ] Быстрая запись часов через бота
 - [ ] Напоминания по расписанию

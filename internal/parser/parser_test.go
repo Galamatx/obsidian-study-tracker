@@ -99,3 +99,37 @@ func TestParseTaskIsNotStudyTime(t *testing.T) {
 		}
 	}
 }
+
+func TestParseEntry(t *testing.T) {
+	tests := []struct {
+		input   string
+		subject string
+		minutes int
+		ok      bool
+	}{
+		{"go 1.5h", "go", 90, true},
+		{"Go 2h", "go", 120, true},
+		{"go: 2h", "go", 120, true},
+		{"go:30m", "go", 30, true},
+		{"system design 1h 30m", "system design", 90, true},
+		{"французский 45m", "французский", 45, true},
+		{"  go   1h  ", "go", 60, true},
+
+		{"go", "", 0, false},
+		{"go 2", "", 0, false}, // часы или минуты? не гадаем
+		{"2h", "", 0, false},
+		{"go -1h", "", 0, false},
+		{"привет как дела", "", 0, false},
+		{"go 1h\nfrench 2h", "", 0, false},
+		{"", "", 0, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			subject, minutes, ok := ParseEntry(tt.input)
+			if subject != tt.subject || minutes != tt.minutes || ok != tt.ok {
+				t.Errorf("ParseEntry(%q) = %q, %d, %v, want %q, %d, %v",
+					tt.input, subject, minutes, ok, tt.subject, tt.minutes, tt.ok)
+			}
+		})
+	}
+}

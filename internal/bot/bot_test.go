@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Galamatx/obsidian-study-tracker/internal/notes"
 	"github.com/Galamatx/obsidian-study-tracker/internal/parser"
 	"github.com/Galamatx/obsidian-study-tracker/internal/stats"
 	"github.com/Galamatx/obsidian-study-tracker/internal/storage"
@@ -15,21 +16,22 @@ const owner = 42
 
 // «Сегодня» здесь всегда четверг, 15 января 2026. Токен выдуманный:
 // до Telegram эти тесты не доходят.
-func newTest(t *testing.T, chatID int64, notes map[string]string) (*Bot, *storage.Storage) {
+func newTest(t *testing.T, chatID int64, texts map[string]string) (*Bot, *storage.Storage) {
 	t.Helper()
 	store, err := storage.Open(t.Context(), filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatalf("open storage: %v", err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	for date, text := range notes {
+	for date, text := range texts {
 		if err := store.SaveDay(t.Context(), date, parser.Parse(text)); err != nil {
 			t.Fatalf("save %s: %v", date, err)
 		}
 	}
 
 	now := func() time.Time { return time.Date(2026, 1, 15, 12, 0, 0, 0, time.UTC) }
-	b, err := New("test-token", chatID, stats.New(store), store, "go", now)
+	cfg := Config{Token: "test-token", ChatID: chatID, StreakSubject: "go"}
+	b, err := New(cfg, stats.New(store), store, notes.NewWriter(t.TempDir()), now)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -65,6 +67,23 @@ func TestAnswer(t *testing.T) {
 				t.Errorf("answer(%q) = %q, want %q", tt.text, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestAddTime(t *testing.T) {
+	b, _ := newTest(t, owner, nil)
+
+	// порядок важен: каждое сообщение прибавляет к предыдущим
+	for _, step := range []struct{ text, want string }{
+		{"go 1.5h", "Записал: Go +1 ч 30 мин\nСегодня всего: 1 ч 30 мин"},
+		{"Go: 30m", "Записал: Go +30 мин\nСегодня всего: 2 ч"},
+		{"go 23h", "Получается больше 24 часов за день. Ничего не записал."},
+		{"[x] 1h", "Не понял название предмета. Пиши просто: go 1.5h"},
+		{"go 5m", "Записал: Go +5 мин\nСегодня всего: 2 ч 5 мин"},
+	} {
+		if got := b.answer(t.Context(), owner, step.text); got != step.want {
+			t.Errorf("answer(%q) = %q, want %q", step.text, got, step.want)
+		}
 	}
 }
 
