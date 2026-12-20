@@ -17,14 +17,14 @@ func TestReminder(t *testing.T) {
 		not   []string
 	}{
 		{"morning", 7, manyTasks,
-			[]string{"💬 ", "Осталось задач: 6 из 7", "⬜️ f", "и ещё 1", "Go сегодня: 0 мин"},
-			[]string{"⬜️ a", "⬜️ g", "День заканчивается"}},
+			[]string{"<blockquote>", "Осталось 6 из 7", "\n3. d", "и ещё 3", "Go сегодня: 0 мин"},
+			[]string{". a", ". e", "День заканчивается"}},
 		{"tasks left, go done", 21, "Go: 1h\n- [ ] b",
-			[]string{"Осталось задач: 1 из 1", "Go сегодня: 1 ч"},
+			[]string{"Осталось 1 из 1", "Go сегодня: 1 ч"},
 			[]string{"День заканчивается", "и ещё"}},
 		{"evening without go", 21, "- [x] a",
 			[]string{"Go сегодня: 0 мин", "не прервать серию в 2 дня"},
-			[]string{"Осталось задач"}},
+			[]string{"Осталось"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -33,10 +33,11 @@ func TestReminder(t *testing.T) {
 			})
 			b.now = func() time.Time { return time.Date(2026, 1, 15, tt.hour, 0, 0, 0, time.UTC) }
 
-			got, err := b.reminder(t.Context())
+			r, err := b.reminder(t.Context())
 			if err != nil {
 				t.Fatal(err)
 			}
+			got := r.text
 			for _, want := range tt.want {
 				if !strings.Contains(got, want) {
 					t.Errorf("no %q in:\n%s", want, got)
@@ -57,8 +58,8 @@ func TestNoReminderWhenAllDone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != "" {
-		t.Errorf("reminder = %q, want empty", got)
+	if got.text != "" {
+		t.Errorf("reminder = %q, want empty", got.text)
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	tgbot "github.com/go-telegram/bot"
@@ -39,6 +40,9 @@ func New(cfg Config, st *stats.Service, store *storage.Storage, writer *notes.Wr
 		// Не проверяем токен при старте: иначе без интернета
 		// не поднялись бы даже страница и API.
 		tgbot.WithSkipGetMe(),
+		// По одному за раз: иначе при двух быстрых нажатиях старый вид
+		// сообщения мог бы прийти последним и затереть новый.
+		tgbot.WithNotAsyncHandlers(),
 	)
 	if err != nil {
 		return nil, err
@@ -67,47 +71,103 @@ func (b *Bot) Run(ctx context.Context) {
 }
 
 func (b *Bot) handle(ctx context.Context, _ *tgbot.Bot, update *models.Update) {
-	// бывают и другие события: правка сообщения, вступление в чат
-	if update.Message == nil || update.Message.Text == "" {
-		return
+	switch {
+	case update.Message != nil && update.Message.Text != "":
+		b.handleMessage(ctx, update.Message)
+	case update.CallbackQuery != nil:
+		b.handleButton(ctx, update.CallbackQuery)
 	}
+	// остальное, вроде правки сообщения, нам не нужно
+}
 
-	chatID := update.Message.Chat.ID
-	text := b.answer(ctx, chatID, update.Message.Text)
-	if text == "" {
+func (b *Bot) handleMessage(ctx context.Context, msg *models.Message) {
+	// Берём время самого сообщения. Если Mac спал, оно могло прийти
+	// на следующий день, а часы должны попасть во вчерашнюю заметку.
+	sentAt := time.Unix(int64(msg.Date), 0).In(b.now().Location())
+
+	r := b.answer(ctx, msg.Chat.ID, msg.Text, sentAt)
+	if r.text == "" {
 		return
 	}
-	if err := b.send(ctx, chatID, text); err != nil {
+	if err := b.send(ctx, msg.Chat.ID, r); err != nil {
 		slog.Error("send message", "error", err)
 	}
 }
 
-func (b *Bot) send(ctx context.Context, chatID int64, text string) error {
+func (b *Bot) handleButton(ctx context.Context, query *models.CallbackQuery) {
+	msg := query.Message.Message
+	if msg == nil {
+		// слишком старое сообщение, Telegram уже не даёт его менять
+		b.answerButton(ctx, query.ID, "Сообщение устарело, отправь /today")
+		return
+	}
+	if b.cfg.ChatID == 0 || msg.Chat.ID != b.cfg.ChatID {
+		return
+	}
+
+	r, notice := b.press(ctx, query.Data)
+	b.answerButton(ctx, query.ID, notice)
+	if r.text == "" {
+		return
+	}
+
+	_, err := b.tg.EditMessageText(ctx, &tgbot.EditMessageTextParams{
+		ChatID:             msg.Chat.ID,
+		MessageID:          msg.ID,
+		Text:               r.text,
+		ParseMode:          models.ParseModeHTML,
+		LinkPreviewOptions: noPreview(),
+		ReplyMarkup:        r.markup(),
+	})
+	// нажали «Обновить», а ничего не поменялось: для Telegram это ошибка, для нас нет
+	if err != nil && !strings.Contains(err.Error(), "message is not modified") {
+		slog.Error("edit message", "error", err)
+	}
+}
+
+// answerButton обязателен даже без текста: иначе на кнопке так и крутится ожидание.
+func (b *Bot) answerButton(ctx context.Context, queryID, text string) {
+	_, err := b.tg.AnswerCallbackQuery(ctx, &tgbot.AnswerCallbackQueryParams{
+		CallbackQueryID: queryID,
+		Text:            text,
+	})
+	if err != nil {
+		slog.Warn("answer button", "error", err)
+	}
+}
+
+func (b *Bot) send(ctx context.Context, chatID int64, r reply) error {
 	_, err := b.tg.SendMessage(ctx, &tgbot.SendMessageParams{
-		ChatID: chatID,
-		Text:   text,
-		// в задачах бывают ссылки, большие превью под сообщением ни к чему
-		LinkPreviewOptions: &models.LinkPreviewOptions{IsDisabled: tgbot.True()},
+		ChatID:             chatID,
+		Text:               r.text,
+		ParseMode:          models.ParseModeHTML,
+		LinkPreviewOptions: noPreview(),
+		ReplyMarkup:        r.markup(),
 	})
 	return err
 }
 
-// answer решает, что ответить. Пустая строка — молчим.
-func (b *Bot) answer(ctx context.Context, chatID int64, text string) string {
+// В задачах бывают ссылки, большие превью под сообщением ни к чему.
+func noPreview() *models.LinkPreviewOptions {
+	return &models.LinkPreviewOptions{IsDisabled: tgbot.True()}
+}
+
+// answer решает, что ответить. Пустой текст — молчим.
+func (b *Bot) answer(ctx context.Context, chatID int64, text string, sentAt time.Time) reply {
 	if b.cfg.ChatID == 0 {
 		// Первая настройка: данных не показываем, только подсказываем номер.
-		return fmt.Sprintf("Впиши в .env строку\nTELEGRAM_CHAT_ID=%d\nи перезапусти сервис.", chatID)
+		return reply{text: fmt.Sprintf("Впиши в .env строку\n<code>TELEGRAM_CHAT_ID=%d</code>\nи перезапусти сервис.", chatID)}
 	}
 	if chatID != b.cfg.ChatID {
 		// Бота в Telegram может найти кто угодно, а заметки личные.
 		slog.Warn("message from unknown chat ignored")
-		return ""
+		return reply{}
 	}
 
-	reply, err := b.command(ctx, text)
+	r, err := b.command(ctx, text, sentAt)
 	if err != nil {
 		slog.Error("bot command", "error", err)
-		return "Что-то сломалось, подробности в логе сервиса."
+		return reply{text: errorText}
 	}
-	return reply
+	return r
 }

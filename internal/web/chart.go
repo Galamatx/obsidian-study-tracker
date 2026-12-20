@@ -8,8 +8,6 @@ import (
 // Больше семи цветов глаз уже путает, остальное складываем в «другое».
 const maxSubjects = 7
 
-var weekdays = [7]string{"Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"}
-
 // chart — данные в том виде, в каком их ждёт Chart.js.
 type chart struct {
 	Labels []string `json:"labels"`
@@ -27,7 +25,7 @@ func buildChart(week stats.Week) chart {
 
 	c := chart{Labels: make([]string, 0, len(week.Days)), Series: []series{}}
 	for i, day := range week.Days {
-		c.Labels = append(c.Labels, weekdays[i]+" "+day.Date[len("2026-01-"):])
+		c.Labels = append(c.Labels, format.Weekdays[i]+" "+day.Date[len("2026-01-"):])
 	}
 
 	for i, subject := range subjects {

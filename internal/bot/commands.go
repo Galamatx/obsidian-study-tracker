@@ -4,28 +4,31 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
 	"github.com/Galamatx/obsidian-study-tracker/internal/format"
 	"github.com/Galamatx/obsidian-study-tracker/internal/notes"
 	"github.com/Galamatx/obsidian-study-tracker/internal/parser"
-	"github.com/Galamatx/obsidian-study-tracker/internal/stats"
 )
 
-const help = `Я считаю часы учёбы по твоим заметкам.
+const (
+	errorText = "Что-то сломалось, подробности в логе сервиса."
 
-Чтобы записать часы, напиши: go 1.5h, french 30m
+	help = `<b>Я считаю часы учёбы по твоим заметкам</b>
+
+Записать часы: <code>go 1.5h</code>, <code>french 30m</code>
 
 /today — часы и задачи на сегодня
 /week — итоги недели
-/streak — серия дней
-/streak french — серия по другому предмету
+/streak — серия дней, можно с предметом: <code>/streak french</code>
 /remind — напоминание прямо сейчас`
+)
 
-// command про Telegram ничего не знает: текст на входе, текст на выходе.
+// command про Telegram ничего не знает: текст на входе, ответ на выходе.
 // Поэтому тестам не нужны ни сеть, ни токен.
-func (b *Bot) command(ctx context.Context, text string) (string, error) {
+func (b *Bot) command(ctx context.Context, text string, sentAt time.Time) (reply, error) {
 	name, arg, _ := strings.Cut(strings.TrimSpace(text), " ")
 	// в группах команда приходит как /today@имя_бота
 	name, _, _ = strings.Cut(name, "@")
@@ -38,97 +41,137 @@ func (b *Bot) command(ctx context.Context, text string) (string, error) {
 	case "/streak":
 		return b.streak(ctx, arg)
 	case "/remind":
-		text, err := b.reminder(ctx)
-		if err == nil && text == "" {
-			text = "На сегодня всё сделано 🎉"
+		r, err := b.reminder(ctx)
+		if err == nil && r.text == "" {
+			r.text = "На сегодня всё сделано 🎉"
 		}
-		return text, err
+		return r, err
 	}
 
 	if subject, minutes, ok := parser.ParseEntry(text); ok {
-		return b.addTime(subject, minutes)
+		return b.addTime(subject, minutes, sentAt)
 	}
-	return help, nil
+	return reply{text: help}, nil
 }
 
-// addTime пишет в заметку, а не в базу. Базу потом обновит watcher,
-// как после обычной правки в Obsidian.
-func (b *Bot) addTime(subject string, minutes int) (string, error) {
-	total, err := b.notes.AddTime(b.now().Format(time.DateOnly), subject, minutes)
-	switch {
-	case errors.Is(err, notes.ErrBadSubject):
-		return "Не понял название предмета. Пиши просто: go 1.5h", nil
-	case errors.Is(err, notes.ErrTooMuch):
-		return "Получается больше 24 часов за день. Ничего не записал.", nil
-	case err != nil:
-		return "", err
+// press отвечает на кнопку. reply заменит текст сообщения,
+// notice всплывёт поверх чата на пару секунд.
+func (b *Bot) press(ctx context.Context, data string) (r reply, notice string) {
+	var err error
+	action, rest, _ := strings.Cut(data, ":")
+	switch action {
+	case "today":
+		r, err = b.today(ctx)
+	case "week":
+		r, err = b.week(ctx)
+	case "done", "undo":
+		date, taskID, _ := strings.Cut(rest, ":")
+		r, notice, err = b.markTask(ctx, date, taskID, action == "done")
+	default:
+		return reply{}, "Не знаю такой кнопки"
 	}
-	return fmt.Sprintf("Записал: %s +%s\nСегодня всего: %s",
-		format.Title(subject), format.Minutes(minutes), format.Minutes(total)), nil
+	if err != nil {
+		slog.Error("bot button", "action", action, "error", err)
+		return reply{}, errorText
+	}
+	return r, notice
 }
 
-func (b *Bot) today(ctx context.Context) (string, error) {
+func (b *Bot) today(ctx context.Context) (reply, error) {
+	date := b.now().Format(time.DateOnly)
+	day, err := b.store.Day(ctx, date)
+	if err != nil {
+		return reply{}, err
+	}
+	return b.day(ctx, date, day)
+}
+
+func (b *Bot) day(ctx context.Context, date string, day parser.Day) (reply, error) {
 	now := b.now()
-	st, err := b.stats.Day(ctx, now)
+	streak, err := b.stats.Streak(ctx, b.cfg.StreakSubject, now)
 	if err != nil {
-		return "", err
+		return reply{}, err
 	}
-	day, err := b.store.Day(ctx, now.Format(time.DateOnly))
-	if err != nil {
-		return "", err
-	}
-
-	var sb strings.Builder
-	fmt.Fprintf(&sb, "Сегодня: %s\n", format.Minutes(st.Total))
-	writeSubjects(&sb, st.Subjects)
-	writeTasks(&sb, day.Tasks)
-	return sb.String(), nil
+	return dayView(date, date == now.Format(time.DateOnly), day, streak), nil
 }
 
-func (b *Bot) week(ctx context.Context) (string, error) {
+func (b *Bot) week(ctx context.Context) (reply, error) {
 	week, err := b.stats.Week(ctx, b.now())
 	if err != nil {
-		return "", err
+		return reply{}, err
 	}
-
-	var sb strings.Builder
-	fmt.Fprintf(&sb, "Эта неделя: %s\n", format.Minutes(week.Total))
-	writeSubjects(&sb, week.Subjects)
-	return sb.String(), nil
+	return weekView(week), nil
 }
 
-func (b *Bot) streak(ctx context.Context, subject string) (string, error) {
+func (b *Bot) streak(ctx context.Context, subject string) (reply, error) {
 	if strings.TrimSpace(subject) == "" {
 		subject = b.cfg.StreakSubject
 	}
 	streak, err := b.stats.Streak(ctx, subject, b.now())
 	if err != nil {
-		return "", err
+		return reply{}, err
 	}
 
-	name := format.Title(streak.Subject)
+	name := subjectName(streak.Subject)
 	if streak.Days == 0 {
-		return fmt.Sprintf("%s: серии пока нет. Начни сегодня!", name), nil
+		return reply{text: name + ": серии пока нет. Начни сегодня!"}, nil
 	}
-	return fmt.Sprintf("🔥 %s: %s подряд", name, format.Days(streak.Days)), nil
+	return reply{text: fmt.Sprintf("🔥 <b>%s: %s подряд</b>", name, format.Days(streak.Days))}, nil
 }
 
-func writeSubjects(sb *strings.Builder, subjects map[string]int) {
-	for _, subject := range stats.TopSubjects(subjects) {
-		fmt.Fprintf(sb, "• %s — %s\n", format.Title(subject), format.Minutes(subjects[subject]))
+// markTask ставит галочку в заметке и перерисовывает тот же день.
+// Дата зашита в кнопку: под вчерашним сообщением отметится вчерашняя задача.
+func (b *Bot) markTask(ctx context.Context, date, taskID string, done bool) (reply, string, error) {
+	// дата станет именем файла, поэтому ничего, кроме даты, не пропускаем
+	if _, err := time.Parse(time.DateOnly, date); err != nil {
+		return reply{}, "Не знаю такой кнопки", nil
 	}
+
+	day, err := b.notes.SetTaskDone(date, taskID, done)
+	if errors.Is(err, notes.ErrNoTask) {
+		return reply{}, "Этой задачи в заметке уже нет. Отправь /today", nil
+	}
+	if err != nil {
+		return reply{}, "", err
+	}
+
+	r, err := b.day(ctx, date, day)
+	if err != nil {
+		return reply{}, "", err
+	}
+	if !done {
+		return r, "Вернул в список", nil
+	}
+	// вдруг промахнулся по кнопке
+	r.buttons = append(r.buttons, []button{{"↩ Отменить", taskData("undo", date, taskID)}})
+	return r, "Отметил", nil
 }
 
-func writeTasks(sb *strings.Builder, tasks []parser.Task) {
-	if len(tasks) == 0 {
-		return
+func taskData(action, date, taskID string) string {
+	return action + ":" + date + ":" + taskID
+}
+
+// addTime пишет в заметку, а не в базу. Базу потом обновит watcher,
+// как после обычной правки в Obsidian.
+func (b *Bot) addTime(subject string, minutes int, sentAt time.Time) (reply, error) {
+	date := sentAt.Format(time.DateOnly)
+	total, err := b.notes.AddTime(date, subject, minutes)
+	switch {
+	case errors.Is(err, notes.ErrBadSubject):
+		return reply{text: "Не понял название предмета. Пиши просто: <code>go 1.5h</code>"}, nil
+	case errors.Is(err, notes.ErrTooMuch):
+		return reply{text: "Получается больше 24 часов за день. Ничего не записал."}, nil
+	case err != nil:
+		return reply{}, err
 	}
-	sb.WriteString("\nЗадачи:\n")
-	for _, task := range tasks {
-		mark := "⬜️"
-		if task.Done {
-			mark = "✅"
-		}
-		fmt.Fprintf(sb, "%s %s\n", mark, task.Text)
+
+	when := "сегодня"
+	if date != b.now().Format(time.DateOnly) {
+		when = shortDate(date)
 	}
+	return reply{
+		text: fmt.Sprintf("Записал: <b>%s +%s</b>\nВсего за %s: %s",
+			subjectName(subject), format.Minutes(minutes), when, format.Minutes(total)),
+		buttons: [][]button{{todayButton, weekButton}},
+	}, nil
 }

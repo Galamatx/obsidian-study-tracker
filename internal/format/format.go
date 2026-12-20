@@ -7,6 +7,9 @@ import (
 	"unicode/utf8"
 )
 
+// Weekdays начинаются с понедельника, как и недели в stats.
+var Weekdays = [7]string{"Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"}
+
 // Minutes: 150 -> "2 ч 30 мин".
 func Minutes(minutes int) string {
 	h, m := minutes/60, minutes%60
