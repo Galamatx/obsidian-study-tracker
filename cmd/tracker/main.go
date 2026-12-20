@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/Galamatx/obsidian-study-tracker/internal/config"
+	"github.com/Galamatx/obsidian-study-tracker/internal/storage"
 )
 
 func main() {
@@ -32,6 +33,16 @@ func run() error {
 	// ctx отменится по Ctrl+C (SIGINT) или docker stop (SIGTERM).
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	store, err := storage.Open(ctx, cfg.DBPath)
+	if err != nil {
+		return fmt.Errorf("open storage: %w", err)
+	}
+	defer func() {
+		if err := store.Close(); err != nil {
+			slog.Error("close storage", "error", err)
+		}
+	}()
 
 	slog.Info("tracker started", "notes_dir", cfg.NotesDir, "timezone", cfg.Location.String())
 
