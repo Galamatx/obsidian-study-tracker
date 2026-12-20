@@ -45,16 +45,12 @@ func run() error {
 		}
 	}()
 
-	w := watcher.New(cfg.NotesDir, store)
-	days, err := w.Scan(ctx)
-	if err != nil {
-		return fmt.Errorf("scan notes: %w", err)
+	slog.Info("tracker started", "timezone", cfg.Location.String())
+
+	// Run блокируется, пока не придёт сигнал остановки
+	if err := watcher.New(cfg.NotesDir, store).Run(ctx); err != nil {
+		return fmt.Errorf("run watcher: %w", err)
 	}
-	slog.Info("notes scanned", "days", days)
-
-	slog.Info("tracker started", "notes_dir", cfg.NotesDir, "timezone", cfg.Location.String())
-
-	<-ctx.Done()
 
 	slog.Info("tracker stopped")
 	return nil
