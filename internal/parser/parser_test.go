@@ -30,6 +30,16 @@ func TestParseMinutes(t *testing.T) {
 		{"windows line endings", "Go: 2h\r\nFrench: 30m\r\n", map[string]int{"go": 120, "french": 30}},
 		{"exactly one day", "Go: 24h", map[string]int{"go": 1440}},
 
+		{"property", "go_hours: 2", map[string]int{"go": 120}},
+		{"property with fraction", "go_hours: 1.5", map[string]int{"go": 90}},
+		{"property with comma", "go_hours: 1,5", map[string]int{"go": 90}},
+		{"property with unit", "go_hours: 30m", map[string]int{"go": 30}},
+		{"property with two words", "system_design_hours: 1", map[string]int{"system design": 60}},
+		{"frontmatter", "---\ndate: 2026-01-15\ngo_hours: 2\nfrench_hours: 0\n---\n", map[string]int{"go": 120}},
+		{"property and line are summed", "go_hours: 1\nGo: 30m", map[string]int{"go": 90}},
+		{"empty property", "go_hours:", nil},
+		{"property without subject", "_hours: 2", nil},
+
 		{"empty file", "", nil},
 		{"only blank lines", "\n\n  \n", nil},
 		{"plain text", "Сегодня учил Go 2h", nil},

@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 )
 
 type Task struct {
@@ -71,6 +72,12 @@ func parseStudy(line string) (subject string, minutes int, ok bool) {
 	}
 
 	subject = NormalizeSubject(subject)
+
+	// Свойство вида "system_design_hours: 1.5": предмет в имени, часы без единицы.
+	if name, ok := strings.CutSuffix(subject, "_hours"); ok {
+		subject = strings.ReplaceAll(name, "_", " ")
+		value = addHourUnit(value)
+	}
 	if subject == "" {
 		return "", 0, false
 	}
@@ -83,6 +90,15 @@ func parseStudy(line string) (subject string, minutes int, ok bool) {
 // Запросы пользователя надо прогонять через неё же, иначе "Go" в базе не найдётся.
 func NormalizeSubject(s string) string {
 	return strings.ToLower(strings.TrimSpace(s))
+}
+
+// addHourUnit: "1.5" -> "1.5h". Если единицу всё же написали, не трогаем.
+func addHourUnit(value string) string {
+	value = strings.TrimSpace(value)
+	if value != "" && unicode.IsDigit(rune(value[len(value)-1])) {
+		return value + "h"
+	}
+	return value
 }
 
 func parseMinutes(s string) (int, bool) {

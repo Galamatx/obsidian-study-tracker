@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Galamatx/obsidian-study-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/Galamatx/obsidian-study-tracker/actions/workflows/ci.yml)
 
-Сервис на Go, который читает daily notes из Obsidian, считает часы учёбы и показывает прогресс на странице с графиком и через REST API. Поправил заметку, и цифры обновились сами.
+Сервис на Go, который читает daily notes из Obsidian, считает часы учёбы и показывает прогресс на странице с графиком, в Telegram и через REST API. Поправил заметку, и цифры обновились сами.
 
 ![Страница с графиком недели, демо-данные](docs/screenshot.png)
 
@@ -19,7 +19,16 @@ System Design: 1h30m
 - [ ] Написать парсер
 ```
 
-Предметом может быть любое слово или фраза. Форматы времени: `2h`, `30m`, `1.5h`, `1h30m`.
+Или свойствами в начале заметки, число означает часы:
+
+```markdown
+---
+go_hours: 1.5
+system_design_hours: 1
+---
+```
+
+Если предмет записан и так и так, часы сложатся. Предметом может быть любое слово или фраза. Форматы времени: `2h`, `30m`, `1.5h`, `1h30m`.
 
 ## Как запустить
 
@@ -38,6 +47,16 @@ make run
 make docker-up
 make docker-down
 ```
+
+## Telegram-бот
+
+Необязателен: без токена всё остальное работает.
+
+1. Создай бота у [@BotFather](https://t.me/BotFather) и впиши токен в `.env`: `TELEGRAM_TOKEN=...`
+2. Запусти сервис и напиши боту `/start`, он пришлёт номер чата.
+3. Впиши номер в `TELEGRAM_CHAT_ID` и перезапусти сервис. Остальным бот не отвечает.
+
+Команды: `/today`, `/week`, `/streak`, `/streak french`.
 
 ## API
 
@@ -65,8 +84,10 @@ flowchart LR
     storage --> stats
     stats --> api["REST API"]
     stats --> web["Веб-страница"]
+    stats --> bot["Telegram-бот"]
     storage -->|задачи| api
     storage -->|задачи| web
+    storage -->|задачи| bot
 ```
 
 Главный источник данных — сами заметки. База нужна для быстрых запросов: её можно удалить, и сервис соберёт её заново.
@@ -80,6 +101,8 @@ flowchart LR
 | `internal/stats` | день, неделя, серия |
 | `internal/api` | REST API в JSON |
 | `internal/web` | страница с графиком (html/template + Chart.js) |
+| `internal/bot` | команды Telegram |
+| `internal/format` | минуты и дни словами |
 | `internal/server` | запуск и остановка HTTP-сервера |
 
 ## Разработка
@@ -91,4 +114,5 @@ make lint   # нужен golangci-lint v2
 
 ## Что дальше
 
-- [ ] Telegram-бот: статистика, быстрая запись, напоминания
+- [ ] Быстрая запись часов через бота
+- [ ] Напоминания по расписанию
