@@ -14,7 +14,7 @@ import (
 type Config struct {
 	NotesDir string         // папка с daily notes
 	DBPath   string         // файл SQLite
-	HTTPAddr string         // адрес HTTP-сервера, например "localhost:8080"
+	HTTPAddr string         // адрес HTTP-сервера, например "localhost:8080"; "off" — без страницы и API
 	Location *time.Location // часовой пояс, по которому определяется «сегодня»
 	LogLevel slog.Level
 

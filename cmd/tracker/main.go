@@ -62,10 +62,6 @@ func run() error {
 	now := func() time.Time { return time.Now().In(cfg.Location) }
 	statsService := stats.New(store)
 
-	mux := http.NewServeMux()
-	api.New(statsService, store, cfg.StreakSubject, now).Register(mux)
-	web.New(statsService, store, cfg.StreakSubject, now).Register(mux)
-
 	// Сначала всё создаём и только потом запускаем: если в настройках
 	// ошибка, выйдем до того, как что-то начало работать.
 	var tg *bot.Bot
@@ -98,12 +94,19 @@ func run() error {
 		}
 		return nil
 	})
-	g.Go(func() error {
-		if err := server.Run(ctx, cfg.HTTPAddr, mux); err != nil {
-			return fmt.Errorf("run http server: %w", err)
-		}
-		return nil
-	})
+	if cfg.HTTPAddr == "off" {
+		slog.Info("http server is off")
+	} else {
+		mux := http.NewServeMux()
+		api.New(statsService, store, cfg.StreakSubject, now).Register(mux)
+		web.New(statsService, store, cfg.StreakSubject, now).Register(mux)
+		g.Go(func() error {
+			if err := server.Run(ctx, cfg.HTTPAddr, mux); err != nil {
+				return fmt.Errorf("run http server: %w", err)
+			}
+			return nil
+		})
+	}
 	if tg != nil {
 		g.Go(func() error {
 			tg.Run(ctx)
