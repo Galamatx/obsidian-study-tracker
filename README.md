@@ -48,6 +48,13 @@ make docker-up
 make docker-down
 ```
 
+На Mac сервис может стартовать сам при входе в систему:
+
+```bash
+make autostart-on    # повтори после правок в коде или .env
+make autostart-off
+```
+
 ## Telegram-бот
 
 Необязателен: без токена всё остальное работает.

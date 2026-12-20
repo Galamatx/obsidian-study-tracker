@@ -2,10 +2,14 @@
 -include .env
 export
 
-.PHONY: run build test lint docker-up docker-down
+.PHONY: run start build test lint docker-up docker-down autostart-on autostart-off
 
 run: build
 	./bin/tracker
+
+# без сборки, так сервис запускает launchd
+start:
+	@./bin/tracker
 
 build:
 	go build -o bin/tracker ./cmd/tracker
@@ -21,3 +25,10 @@ docker-up:
 
 docker-down:
 	docker compose down
+
+# только для Mac; после правок в коде или .env запусти autostart-on ещё раз
+autostart-on: build
+	./scripts/autostart.sh on
+
+autostart-off:
+	./scripts/autostart.sh off
