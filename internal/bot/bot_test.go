@@ -50,19 +50,19 @@ func TestAnswer(t *testing.T) {
 		"2026-01-15": "Go: 1.5h\nFrench: 30m\n- [x] Прочитать главу\n- [ ] #build Написать тесты",
 	})
 
-	today := "<b>Сегодня · 2 ч</b>\n" +
-		"Go 1 ч 30 мин · French 30 мин\n" +
-		"Серия Go: 2 дня\n\n" +
-		"<b>Задачи</b>  ▰▰▰▰▰▱▱▱▱▱  1 из 2\n\n" +
+	today := "<b>Today · 2h</b>\n" +
+		"Go 1h 30m · French 30m\n" +
+		"Go streak: 2 days\n\n" +
+		"<b>Tasks</b>  ▰▰▰▰▰▱▱▱▱▱  1 of 2\n\n" +
 		"1. Написать тесты  #build\n\n" +
-		"<blockquote expandable>Сделано:\n✓ Прочитать главу</blockquote>\n"
+		"<blockquote expandable>Done:\n✓ Прочитать главу</blockquote>\n"
 
-	week := "<b>Неделя · 4 ч</b>\n\n<pre>" +
-		"Пн  –\nВт  –\n" +
-		"Ср  2 ч          ▇▇▇▇▇▇▇▇\n" +
-		"Чт  2 ч          ▇▇▇▇▇▇▇▇\n" +
-		"Пт  –\nСб  –\nВс  –\n" +
-		"</pre>\nGo 2 ч 30 мин · French 1 ч 30 мин\n"
+	week := "<b>Week · 4h</b>\n\n<pre>" +
+		"Mon  –\nTue  –\n" +
+		"Wed  2h       ▇▇▇▇▇▇▇▇\n" +
+		"Thu  2h       ▇▇▇▇▇▇▇▇\n" +
+		"Fri  –\nSat  –\nSun  –\n" +
+		"</pre>\nGo 2h 30m · French 1h 30m\n"
 
 	tests := []struct {
 		name string
@@ -73,12 +73,12 @@ func TestAnswer(t *testing.T) {
 		{"upper case", "/TODAY", today},
 		{"command from group", "/today@study_bot", today},
 		{"week", "/week", week},
-		{"streak", "/streak", "🔥 <b>Go: 2 дня подряд</b>"},
-		{"streak for any subject", "/streak French", "🔥 <b>French: 2 дня подряд</b>"},
-		{"no streak", "/streak piano", "Piano: серии пока нет. Начни сегодня!"},
-		{"html in subject", "/streak <b>", "&lt;b&gt;: серии пока нет. Начни сегодня!"},
+		{"streak", "/streak", "🔥 <b>Go: 2 days in a row</b>"},
+		{"streak for any subject", "/streak French", "🔥 <b>French: 2 days in a row</b>"},
+		{"no streak", "/streak piano", "Piano: no streak yet. Start today!"},
+		{"html in subject", "/streak <b>", "&lt;b&gt;: no streak yet. Start today!"},
 		{"start", "/start", help},
-		{"just text", "привет", help},
+		{"just text", "hello", help},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -94,11 +94,11 @@ func TestAddTime(t *testing.T) {
 
 	// порядок важен: каждое сообщение прибавляет к предыдущим
 	for _, step := range []struct{ text, want string }{
-		{"go 1.5h", "Записал: <b>Go +1 ч 30 мин</b>\nВсего за сегодня: 1 ч 30 мин"},
-		{"Go: 30m", "Записал: <b>Go +30 мин</b>\nВсего за сегодня: 2 ч"},
-		{"go 23h", "Получается больше 24 часов за день. Ничего не записал."},
-		{"[x] 1h", "Не понял название предмета. Пиши просто: <code>go 1.5h</code>"},
-		{"go 5m", "Записал: <b>Go +5 мин</b>\nВсего за сегодня: 2 ч 5 мин"},
+		{"go 1.5h", "Logged: <b>Go +1h 30m</b>\nTotal for today: 1h 30m"},
+		{"Go: 30m", "Logged: <b>Go +30m</b>\nTotal for today: 2h"},
+		{"go 23h", "That's over 24 hours in one day. Nothing logged."},
+		{"[x] 1h", "Didn't get the subject. Just write: <code>go 1.5h</code>"},
+		{"go 5m", "Logged: <b>Go +5m</b>\nTotal for today: 2h 5m"},
 	} {
 		if got := b.ask(t, step.text).text; got != step.want {
 			t.Errorf("answer(%q) = %q, want %q", step.text, got, step.want)
@@ -110,7 +110,7 @@ func TestAddTime(t *testing.T) {
 func TestLateMessageGoesToItsOwnDay(t *testing.T) {
 	b, _ := newTest(t, owner, nil)
 	got := b.answer(t.Context(), owner, "go 1h", b.now().AddDate(0, 0, -1)).text
-	if want := "Записал: <b>Go +1 ч</b>\nВсего за 14.01: 1 ч"; got != want {
+	if want := "Logged: <b>Go +1h</b>\nTotal for Jan 14: 1h"; got != want {
 		t.Errorf("answer = %q, want %q", got, want)
 	}
 }
@@ -125,13 +125,13 @@ func TestDoneAndUndoButtons(t *testing.T) {
 
 	data := taskData("done", "2026-01-15", parser.Task{Text: "a"}.ID())
 	r, notice := b.press(t.Context(), data)
-	if notice != "Отметил" || !strings.Contains(r.text, "1 из 2") || !strings.Contains(r.text, "\n1. b") {
+	if notice != "Done ✓" || !strings.Contains(r.text, "1 of 2") || !strings.Contains(r.text, "\n1. b") {
 		t.Fatalf("after done: %q, %q", notice, r.text)
 	}
 
 	undo := r.buttons[len(r.buttons)-1][0]
 	r, _ = b.press(t.Context(), undo.data)
-	if !strings.Contains(r.text, "0 из 2") {
+	if !strings.Contains(r.text, "0 of 2") {
 		t.Errorf("after undo: %q", r.text)
 	}
 }

@@ -10,17 +10,6 @@ func TestMinutes(t *testing.T) {
 	}
 }
 
-func TestDays(t *testing.T) {
-	for n, want := range map[int]string{
-		0: "0 дней", 1: "1 день", 3: "3 дня", 5: "5 дней",
-		11: "11 дней", 14: "14 дней", 21: "21 день", 111: "111 дней",
-	} {
-		if got := Days(n); got != want {
-			t.Errorf("Days(%d) = %q, want %q", n, got, want)
-		}
-	}
-}
-
 func TestTitle(t *testing.T) {
 	for in, want := range map[string]string{"go": "Go", "математика": "Математика", "": ""} {
 		if got := Title(in); got != want {

@@ -17,14 +17,14 @@ func TestReminder(t *testing.T) {
 		not   []string
 	}{
 		{"morning", 7, manyTasks,
-			[]string{"<blockquote>", "Осталось 6 из 7", "\n3. d", "и ещё 3", "Go сегодня: 0 мин"},
-			[]string{". a", ". e", "День заканчивается"}},
+			[]string{"<blockquote>", "6 of 7 left", "\n3. d", "and 3 more", "Go today: 0m"},
+			[]string{". a", ". e", "The day's almost over"}},
 		{"tasks left, go done", 21, "Go: 1h\n- [ ] b",
-			[]string{"Осталось 1 из 1", "Go сегодня: 1 ч"},
-			[]string{"День заканчивается", "и ещё"}},
+			[]string{"1 of 1 left", "Go today: 1h"},
+			[]string{"The day's almost over", "more"}},
 		{"evening without go", 21, "- [x] a",
-			[]string{"Go сегодня: 0 мин", "не прервать серию в 2 дня"},
-			[]string{"Осталось"}},
+			[]string{"Go today: 0m", "keep your streak alive: 2 days"},
+			[]string{"left, start here"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

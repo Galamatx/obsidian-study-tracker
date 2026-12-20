@@ -6,8 +6,6 @@ import (
 	"html"
 	"strings"
 	"time"
-
-	"github.com/Galamatx/obsidian-study-tracker/internal/format"
 )
 
 const (
@@ -55,20 +53,20 @@ func (b *Bot) reminder(ctx context.Context) (reply, error) {
 
 	var buttons [][]button
 	if len(open) > 0 {
-		fmt.Fprintf(&sb, "\n<b>Осталось %d из %d, начни с этого:</b>\n", len(open), len(day.Tasks))
+		fmt.Fprintf(&sb, "\n<b>%d of %d left, start here:</b>\n", len(open), len(day.Tasks))
 		buttons = writeOpenTasks(&sb, date, open, maxReminderTasks)
 	}
 
-	fmt.Fprintf(&sb, "\n%s сегодня: %s", subjectName(streak.Subject), format.Minutes(minutes))
+	fmt.Fprintf(&sb, "\n%s today: %s", subjectName(streak.Subject), duration(minutes))
 	if minutes == 0 && now.Hour() >= eveningHour {
-		sb.WriteString("\n⚠️ День заканчивается. Хватит и 15 минут")
+		sb.WriteString("\n⚠️ The day's almost over. Even 15 minutes counts")
 		if streak.Days > 0 {
-			fmt.Fprintf(&sb, ", чтобы не прервать серию в %s", format.Days(streak.Days))
+			fmt.Fprintf(&sb, ", keep your streak alive: %s", days(streak.Days))
 		}
 		sb.WriteString(".")
 	}
 	return reply{
 		text:    sb.String(),
-		buttons: append(buttons, []button{{"Все задачи", "today"}, weekButton}),
+		buttons: append(buttons, []button{{"All tasks", "today"}, weekButton}),
 	}, nil
 }

@@ -22,15 +22,15 @@ const (
 )
 
 var (
-	todayButton = button{"Сегодня", "today"}
-	weekButton  = button{"Неделя", "week"}
+	todayButton = button{"Today", "today"}
+	weekButton  = button{"Week", "week"}
 )
 
 // dayView — экран дня: часы, прогресс, задачи и кнопки к ним.
 func dayView(date string, isToday bool, day parser.Day, streak stats.Streak) reply {
 	var sb strings.Builder
 
-	title := "Сегодня"
+	title := "Today"
 	if !isToday {
 		title = shortDate(date)
 	}
@@ -38,13 +38,13 @@ func dayView(date string, isToday bool, day parser.Day, streak stats.Streak) rep
 	for _, minutes := range day.Minutes {
 		total += minutes
 	}
-	fmt.Fprintf(&sb, "<b>%s · %s</b>\n", title, format.Minutes(total))
+	fmt.Fprintf(&sb, "<b>%s · %s</b>\n", title, duration(total))
 	writeSubjects(&sb, day.Minutes)
 	if isToday && streak.Days > 0 {
-		fmt.Fprintf(&sb, "Серия %s: %s\n", subjectName(streak.Subject), format.Days(streak.Days))
+		fmt.Fprintf(&sb, "%s streak: %s\n", subjectName(streak.Subject), days(streak.Days))
 	}
 
-	refresh := []button{weekButton, {"Обновить", "today"}}
+	refresh := []button{weekButton, {"Refresh", "today"}}
 	if !isToday {
 		refresh = []button{todayButton, weekButton}
 	}
@@ -53,9 +53,9 @@ func dayView(date string, isToday bool, day parser.Day, streak stats.Streak) rep
 	}
 
 	open, done := splitTasks(day.Tasks)
-	fmt.Fprintf(&sb, "\n<b>Задачи</b>  %s  %d из %d\n", progress(len(done), len(day.Tasks)), len(done), len(day.Tasks))
+	fmt.Fprintf(&sb, "\n<b>Tasks</b>  %s  %d of %d\n", progress(len(done), len(day.Tasks)), len(done), len(day.Tasks))
 	if len(open) == 0 {
-		sb.WriteString("\nВсё сделано 🎉\n")
+		sb.WriteString("\nAll done 🎉\n")
 	}
 	buttons := writeOpenTasks(&sb, date, open, maxTasks)
 	writeDoneTasks(&sb, done)
@@ -64,7 +64,7 @@ func dayView(date string, isToday bool, day parser.Day, streak stats.Streak) rep
 
 func weekView(week stats.Week) reply {
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "<b>Неделя · %s</b>\n\n", format.Minutes(week.Total))
+	fmt.Fprintf(&sb, "<b>Week · %s</b>\n\n", duration(week.Total))
 
 	longest := 0
 	for _, day := range week.Days {
@@ -74,12 +74,12 @@ func weekView(week stats.Week) reply {
 	sb.WriteString("<pre>")
 	for i, day := range week.Days {
 		if day.Total == 0 {
-			fmt.Fprintf(&sb, "%s  –\n", format.Weekdays[i])
+			fmt.Fprintf(&sb, "%s  –\n", weekdays[i])
 			continue
 		}
 		cells := max(1, day.Total*weekBarCells/longest)
-		fmt.Fprintf(&sb, "%s  %s %s\n", format.Weekdays[i],
-			padRight(format.Minutes(day.Total), 12), strings.Repeat("▇", cells))
+		fmt.Fprintf(&sb, "%s  %s %s\n", weekdays[i],
+			padRight(duration(day.Total), 8), strings.Repeat("▇", cells))
 	}
 	sb.WriteString("</pre>\n")
 	writeSubjects(&sb, week.Subjects)
@@ -102,7 +102,7 @@ func writeOpenTasks(sb *strings.Builder, date string, open []parser.Task, limit 
 		sb.WriteString("\n")
 	}
 	if rest := len(open) - limit; rest > 0 {
-		fmt.Fprintf(sb, "…и ещё %d\n", rest)
+		fmt.Fprintf(sb, "…and %d more\n", rest)
 	}
 	return rows
 }
@@ -112,7 +112,7 @@ func writeDoneTasks(sb *strings.Builder, done []parser.Task) {
 	if len(done) == 0 {
 		return
 	}
-	sb.WriteString("\n<blockquote expandable>Сделано:")
+	sb.WriteString("\n<blockquote expandable>Done:")
 	for _, task := range done[:min(len(done), maxTasks)] {
 		sb.WriteString("\n✓ " + taskHTML(task.Text))
 	}
@@ -125,7 +125,7 @@ func writeSubjects(sb *strings.Builder, subjects map[string]int) {
 	}
 	var parts []string
 	for _, subject := range stats.TopSubjects(subjects) {
-		parts = append(parts, subjectName(subject)+" "+format.Minutes(subjects[subject]))
+		parts = append(parts, subjectName(subject)+" "+duration(subjects[subject]))
 	}
 	sb.WriteString(strings.Join(parts, " · ") + "\n")
 }
@@ -163,5 +163,5 @@ func shortDate(date string) string {
 	if err != nil {
 		return html.EscapeString(date)
 	}
-	return t.Format("02.01")
+	return t.Format("Jan 2")
 }

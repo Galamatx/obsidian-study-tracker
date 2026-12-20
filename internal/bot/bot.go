@@ -58,10 +58,10 @@ func (b *Bot) Run(ctx context.Context) {
 
 	// это просто подсказки в меню, без них бот тоже работает
 	_, err := b.tg.SetMyCommands(ctx, &tgbot.SetMyCommandsParams{Commands: []models.BotCommand{
-		{Command: "today", Description: "Часы и задачи на сегодня"},
-		{Command: "week", Description: "Итоги недели"},
-		{Command: "streak", Description: "Серия дней, можно с предметом: /streak french"},
-		{Command: "remind", Description: "Напоминание прямо сейчас"},
+		{Command: "today", Description: "Today's hours and tasks"},
+		{Command: "week", Description: "Your week so far"},
+		{Command: "streak", Description: "Day streak, any subject: /streak french"},
+		{Command: "remind", Description: "Get a reminder right now"},
 	}})
 	if err != nil {
 		slog.Warn("set bot commands", "error", err)
@@ -98,7 +98,7 @@ func (b *Bot) handleButton(ctx context.Context, query *models.CallbackQuery) {
 	msg := query.Message.Message
 	if msg == nil {
 		// слишком старое сообщение, Telegram уже не даёт его менять
-		b.answerButton(ctx, query.ID, "Сообщение устарело, отправь /today")
+		b.answerButton(ctx, query.ID, "This message is too old, send /today")
 		return
 	}
 	if b.cfg.ChatID == 0 || msg.Chat.ID != b.cfg.ChatID {
@@ -156,7 +156,7 @@ func noPreview() *models.LinkPreviewOptions {
 func (b *Bot) answer(ctx context.Context, chatID int64, text string, sentAt time.Time) reply {
 	if b.cfg.ChatID == 0 {
 		// Первая настройка: данных не показываем, только подсказываем номер.
-		return reply{text: fmt.Sprintf("Впиши в .env строку\n<code>TELEGRAM_CHAT_ID=%d</code>\nи перезапусти сервис.", chatID)}
+		return reply{text: fmt.Sprintf("Add this line to .env\n<code>TELEGRAM_CHAT_ID=%d</code>\nand restart the service.", chatID)}
 	}
 	if chatID != b.cfg.ChatID {
 		// Бота в Telegram может найти кто угодно, а заметки личные.

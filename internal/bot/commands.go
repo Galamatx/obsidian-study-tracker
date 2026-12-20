@@ -8,22 +8,21 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Galamatx/obsidian-study-tracker/internal/format"
 	"github.com/Galamatx/obsidian-study-tracker/internal/notes"
 	"github.com/Galamatx/obsidian-study-tracker/internal/parser"
 )
 
 const (
-	errorText = "Что-то сломалось, подробности в логе сервиса."
+	errorText = "Something broke, check the service log."
 
-	help = `<b>Я считаю часы учёбы по твоим заметкам</b>
+	help = `<b>I track your study hours from your notes</b>
 
-Записать часы: <code>go 1.5h</code>, <code>french 30m</code>
+Log time: <code>go 1.5h</code>, <code>french 30m</code>
 
-/today — часы и задачи на сегодня
-/week — итоги недели
-/streak — серия дней, можно с предметом: <code>/streak french</code>
-/remind — напоминание прямо сейчас`
+/today — today's hours and tasks
+/week — your week so far
+/streak — day streak, any subject: <code>/streak french</code>
+/remind — get a reminder right now`
 )
 
 // command про Telegram ничего не знает: текст на входе, ответ на выходе.
@@ -43,7 +42,7 @@ func (b *Bot) command(ctx context.Context, text string, sentAt time.Time) (reply
 	case "/remind":
 		r, err := b.reminder(ctx)
 		if err == nil && r.text == "" {
-			r.text = "На сегодня всё сделано 🎉"
+			r.text = "All done for today 🎉"
 		}
 		return r, err
 	}
@@ -68,7 +67,7 @@ func (b *Bot) press(ctx context.Context, data string) (r reply, notice string) {
 		date, taskID, _ := strings.Cut(rest, ":")
 		r, notice, err = b.markTask(ctx, date, taskID, action == "done")
 	default:
-		return reply{}, "Не знаю такой кнопки"
+		return reply{}, "Unknown button"
 	}
 	if err != nil {
 		slog.Error("bot button", "action", action, "error", err)
@@ -114,9 +113,9 @@ func (b *Bot) streak(ctx context.Context, subject string) (reply, error) {
 
 	name := subjectName(streak.Subject)
 	if streak.Days == 0 {
-		return reply{text: name + ": серии пока нет. Начни сегодня!"}, nil
+		return reply{text: name + ": no streak yet. Start today!"}, nil
 	}
-	return reply{text: fmt.Sprintf("🔥 <b>%s: %s подряд</b>", name, format.Days(streak.Days))}, nil
+	return reply{text: fmt.Sprintf("🔥 <b>%s: %s in a row</b>", name, days(streak.Days))}, nil
 }
 
 // markTask ставит галочку в заметке и перерисовывает тот же день.
@@ -124,12 +123,12 @@ func (b *Bot) streak(ctx context.Context, subject string) (reply, error) {
 func (b *Bot) markTask(ctx context.Context, date, taskID string, done bool) (reply, string, error) {
 	// дата станет именем файла, поэтому ничего, кроме даты, не пропускаем
 	if _, err := time.Parse(time.DateOnly, date); err != nil {
-		return reply{}, "Не знаю такой кнопки", nil
+		return reply{}, "Unknown button", nil
 	}
 
 	day, err := b.notes.SetTaskDone(date, taskID, done)
 	if errors.Is(err, notes.ErrNoTask) {
-		return reply{}, "Этой задачи в заметке уже нет. Отправь /today", nil
+		return reply{}, "That task is no longer in the note. Send /today", nil
 	}
 	if err != nil {
 		return reply{}, "", err
@@ -140,11 +139,11 @@ func (b *Bot) markTask(ctx context.Context, date, taskID string, done bool) (rep
 		return reply{}, "", err
 	}
 	if !done {
-		return r, "Вернул в список", nil
+		return r, "Back on the list", nil
 	}
 	// вдруг промахнулся по кнопке
-	r.buttons = append(r.buttons, []button{{"↩ Отменить", taskData("undo", date, taskID)}})
-	return r, "Отметил", nil
+	r.buttons = append(r.buttons, []button{{"↩ Undo", taskData("undo", date, taskID)}})
+	return r, "Done ✓", nil
 }
 
 func taskData(action, date, taskID string) string {
@@ -158,20 +157,20 @@ func (b *Bot) addTime(subject string, minutes int, sentAt time.Time) (reply, err
 	total, err := b.notes.AddTime(date, subject, minutes)
 	switch {
 	case errors.Is(err, notes.ErrBadSubject):
-		return reply{text: "Не понял название предмета. Пиши просто: <code>go 1.5h</code>"}, nil
+		return reply{text: "Didn't get the subject. Just write: <code>go 1.5h</code>"}, nil
 	case errors.Is(err, notes.ErrTooMuch):
-		return reply{text: "Получается больше 24 часов за день. Ничего не записал."}, nil
+		return reply{text: "That's over 24 hours in one day. Nothing logged."}, nil
 	case err != nil:
 		return reply{}, err
 	}
 
-	when := "сегодня"
+	when := "today"
 	if date != b.now().Format(time.DateOnly) {
 		when = shortDate(date)
 	}
 	return reply{
-		text: fmt.Sprintf("Записал: <b>%s +%s</b>\nВсего за %s: %s",
-			subjectName(subject), format.Minutes(minutes), when, format.Minutes(total)),
+		text: fmt.Sprintf("Logged: <b>%s +%s</b>\nTotal for %s: %s",
+			subjectName(subject), duration(minutes), when, duration(total)),
 		buttons: [][]button{{todayButton, weekButton}},
 	}, nil
 }
