@@ -90,6 +90,25 @@ func (s *Storage) DeleteDay(ctx context.Context, date string) error {
 	return nil
 }
 
+// Dates возвращает все даты, которые сейчас есть в базе.
+func (s *Storage) Dates(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT date FROM days ORDER BY date`)
+	if err != nil {
+		return nil, fmt.Errorf("get dates: %w", err)
+	}
+	defer rows.Close()
+
+	var dates []string
+	for rows.Next() {
+		var date string
+		if err := rows.Scan(&date); err != nil {
+			return nil, fmt.Errorf("scan date: %w", err)
+		}
+		dates = append(dates, date)
+	}
+	return dates, rows.Err()
+}
+
 // Day возвращает день из базы. Если заметки не было, вернёт пустой день:
 // «ничего не записал» — обычная ситуация, а не ошибка.
 func (s *Storage) Day(ctx context.Context, date string) (parser.Day, error) {

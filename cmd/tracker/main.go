@@ -10,6 +10,7 @@ import (
 
 	"github.com/Galamatx/obsidian-study-tracker/internal/config"
 	"github.com/Galamatx/obsidian-study-tracker/internal/storage"
+	"github.com/Galamatx/obsidian-study-tracker/internal/watcher"
 )
 
 func main() {
@@ -43,6 +44,13 @@ func run() error {
 			slog.Error("close storage", "error", err)
 		}
 	}()
+
+	w := watcher.New(cfg.NotesDir, store)
+	days, err := w.Scan(ctx)
+	if err != nil {
+		return fmt.Errorf("scan notes: %w", err)
+	}
+	slog.Info("notes scanned", "days", days)
 
 	slog.Info("tracker started", "notes_dir", cfg.NotesDir, "timezone", cfg.Location.String())
 
