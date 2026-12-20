@@ -57,6 +57,7 @@ func (b *Bot) Run(ctx context.Context) {
 		{Command: "today", Description: "Часы и задачи на сегодня"},
 		{Command: "week", Description: "Итоги недели"},
 		{Command: "streak", Description: "Серия дней, можно с предметом: /streak french"},
+		{Command: "remind", Description: "Напоминание прямо сейчас"},
 	}})
 	if err != nil {
 		slog.Warn("set bot commands", "error", err)
@@ -76,9 +77,19 @@ func (b *Bot) handle(ctx context.Context, _ *tgbot.Bot, update *models.Update) {
 	if text == "" {
 		return
 	}
-	if _, err := b.tg.SendMessage(ctx, &tgbot.SendMessageParams{ChatID: chatID, Text: text}); err != nil {
+	if err := b.send(ctx, chatID, text); err != nil {
 		slog.Error("send message", "error", err)
 	}
+}
+
+func (b *Bot) send(ctx context.Context, chatID int64, text string) error {
+	_, err := b.tg.SendMessage(ctx, &tgbot.SendMessageParams{
+		ChatID: chatID,
+		Text:   text,
+		// в задачах бывают ссылки, большие превью под сообщением ни к чему
+		LinkPreviewOptions: &models.LinkPreviewOptions{IsDisabled: tgbot.True()},
+	})
+	return err
 }
 
 // answer решает, что ответить. Пустая строка — молчим.

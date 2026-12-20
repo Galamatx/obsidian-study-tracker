@@ -21,6 +21,8 @@ type Config struct {
 	TelegramToken  string // пустой — бот выключен
 	TelegramChatID int64  // кому бот отвечает, 0 — ещё не настроен
 
+	Reminders string // расписание в формате cron, "off" — не напоминать
+
 	StreakSubject string // по какому предмету считаем серию, если не попросили другой
 }
 
@@ -32,6 +34,7 @@ func Load() (Config, error) {
 		HTTPAddr: getEnv("HTTP_ADDR", "localhost:8080"),
 
 		TelegramToken: os.Getenv("TELEGRAM_TOKEN"),
+		Reminders:     getEnv("REMINDERS", "0 7-21/2 * * *"),
 		StreakSubject: getEnv("STREAK_SUBJECT", "go"),
 	}
 

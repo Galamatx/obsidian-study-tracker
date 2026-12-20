@@ -10,7 +10,7 @@ import (
 func setEnv(t *testing.T, env map[string]string) {
 	t.Helper()
 	for _, key := range []string{"NOTES_DIR", "DB_PATH", "HTTP_ADDR", "TIMEZONE", "LOG_LEVEL", "STREAK_SUBJECT",
-		"TELEGRAM_TOKEN", "TELEGRAM_CHAT_ID"} {
+		"TELEGRAM_TOKEN", "TELEGRAM_CHAT_ID", "REMINDERS"} {
 		t.Setenv(key, env[key])
 	}
 }

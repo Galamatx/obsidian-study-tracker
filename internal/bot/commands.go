@@ -20,7 +20,8 @@ const help = `Я считаю часы учёбы по твоим заметка
 /today — часы и задачи на сегодня
 /week — итоги недели
 /streak — серия дней
-/streak french — серия по другому предмету`
+/streak french — серия по другому предмету
+/remind — напоминание прямо сейчас`
 
 // command про Telegram ничего не знает: текст на входе, текст на выходе.
 // Поэтому тестам не нужны ни сеть, ни токен.
@@ -36,6 +37,12 @@ func (b *Bot) command(ctx context.Context, text string) (string, error) {
 		return b.week(ctx)
 	case "/streak":
 		return b.streak(ctx, arg)
+	case "/remind":
+		text, err := b.reminder(ctx)
+		if err == nil && text == "" {
+			text = "На сегодня всё сделано 🎉"
+		}
+		return text, err
 	}
 
 	if subject, minutes, ok := parser.ParseEntry(text); ok {

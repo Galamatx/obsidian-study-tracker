@@ -58,7 +58,9 @@ make docker-down
 
 Чтобы записать часы, напиши `go 1.5h` или `french 30m`. Бот прибавит их к свойству `go_hours` в сегодняшней заметке, остальной текст не тронет.
 
-Команды: `/today`, `/week`, `/streak`, `/streak french`.
+Каждые два часа с 7 до 21 бот напоминает о невыполненных задачах и добавляет фразу для настроя. Если всё сделано, он молчит. Расписание меняется в `REMINDERS`.
+
+Команды: `/today`, `/week`, `/streak`, `/streak french`, `/remind`.
 
 ## API
 
@@ -107,6 +109,7 @@ flowchart LR
 | `internal/web` | страница с графиком (html/template + Chart.js) |
 | `internal/bot` | команды Telegram |
 | `internal/format` | минуты и дни словами |
+| `internal/scheduler` | запуск по расписанию |
 | `internal/server` | запуск и остановка HTTP-сервера |
 
 ## Разработка
@@ -115,7 +118,3 @@ flowchart LR
 make test   # тесты с проверкой на гонки
 make lint   # нужен golangci-lint v2
 ```
-
-## Что дальше
-
-- [ ] Напоминания по расписанию

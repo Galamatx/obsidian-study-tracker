@@ -16,6 +16,7 @@ import (
 	"github.com/Galamatx/obsidian-study-tracker/internal/bot"
 	"github.com/Galamatx/obsidian-study-tracker/internal/config"
 	"github.com/Galamatx/obsidian-study-tracker/internal/notes"
+	"github.com/Galamatx/obsidian-study-tracker/internal/scheduler"
 	"github.com/Galamatx/obsidian-study-tracker/internal/server"
 	"github.com/Galamatx/obsidian-study-tracker/internal/stats"
 	"github.com/Galamatx/obsidian-study-tracker/internal/storage"
@@ -65,6 +66,29 @@ func run() error {
 	api.New(statsService, store, cfg.StreakSubject, now).Register(mux)
 	web.New(statsService, store, cfg.StreakSubject, now).Register(mux)
 
+	// Сначала всё создаём и только потом запускаем: если в настройках
+	// ошибка, выйдем до того, как что-то начало работать.
+	var tg *bot.Bot
+	var reminders *scheduler.Scheduler
+	if cfg.TelegramToken == "" {
+		slog.Info("telegram bot is off, TELEGRAM_TOKEN is empty")
+	} else {
+		tg, err = bot.New(bot.Config{
+			Token:         cfg.TelegramToken,
+			ChatID:        cfg.TelegramChatID,
+			StreakSubject: cfg.StreakSubject,
+		}, statsService, store, notes.NewWriter(cfg.NotesDir), now)
+		if err != nil {
+			return fmt.Errorf("create bot: %w", err)
+		}
+		if cfg.Reminders != "off" {
+			reminders, err = scheduler.New(cfg.Reminders, now, tg.Remind)
+			if err != nil {
+				return fmt.Errorf("create reminders: %w", err)
+			}
+		}
+	}
+
 	// Если упадёт что-то одно, например порт занят, errgroup отменит ctx
 	// и остановит второе. Полуживой сервис хуже, чем честно упавший.
 	g, ctx := errgroup.WithContext(ctx)
@@ -80,21 +104,17 @@ func run() error {
 		}
 		return nil
 	})
-	if cfg.TelegramToken != "" {
-		tg, err := bot.New(bot.Config{
-			Token:         cfg.TelegramToken,
-			ChatID:        cfg.TelegramChatID,
-			StreakSubject: cfg.StreakSubject,
-		}, statsService, store, notes.NewWriter(cfg.NotesDir), now)
-		if err != nil {
-			return fmt.Errorf("create bot: %w", err)
-		}
+	if tg != nil {
 		g.Go(func() error {
 			tg.Run(ctx)
 			return nil
 		})
-	} else {
-		slog.Info("telegram bot is off, TELEGRAM_TOKEN is empty")
+	}
+	if reminders != nil {
+		g.Go(func() error {
+			reminders.Run(ctx)
+			return nil
+		})
 	}
 	if err := g.Wait(); err != nil {
 		return err

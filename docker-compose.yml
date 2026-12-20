@@ -9,6 +9,7 @@ services:
       STREAK_SUBJECT: ${STREAK_SUBJECT:-go}
       TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      REMINDERS: ${REMINDERS:-0 7-21/2 * * *}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - ${NOTES_DIR:?set NOTES_DIR in .env}:/notes # без :ro, потому что бот дописывает часы
