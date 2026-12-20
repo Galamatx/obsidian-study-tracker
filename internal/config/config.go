@@ -16,6 +16,8 @@ type Config struct {
 	HTTPAddr string         // адрес HTTP-сервера, например ":8080"
 	Location *time.Location // часовой пояс, по которому определяется «сегодня»
 	LogLevel slog.Level
+
+	StreakSubject string // по какому предмету считаем серию, если не попросили другой
 }
 
 // Load читает переменные окружения и проверяет их.
@@ -24,6 +26,8 @@ func Load() (Config, error) {
 		NotesDir: os.Getenv("NOTES_DIR"),
 		DBPath:   getEnv("DB_PATH", "tracker.db"),
 		HTTPAddr: getEnv("HTTP_ADDR", ":8080"),
+
+		StreakSubject: getEnv("STREAK_SUBJECT", "go"),
 	}
 
 	if cfg.NotesDir == "" {

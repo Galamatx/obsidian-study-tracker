@@ -9,7 +9,7 @@ import (
 // setEnv задаёт все переменные, чтобы тест не зависел от окружения машины.
 func setEnv(t *testing.T, env map[string]string) {
 	t.Helper()
-	for _, key := range []string{"NOTES_DIR", "DB_PATH", "HTTP_ADDR", "TIMEZONE", "LOG_LEVEL"} {
+	for _, key := range []string{"NOTES_DIR", "DB_PATH", "HTTP_ADDR", "TIMEZONE", "LOG_LEVEL", "STREAK_SUBJECT"} {
 		t.Setenv(key, env[key])
 	}
 }
@@ -30,6 +30,9 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if cfg.HTTPAddr != ":8080" {
 		t.Errorf("HTTPAddr = %q, want :8080", cfg.HTTPAddr)
+	}
+	if cfg.StreakSubject != "go" {
+		t.Errorf("StreakSubject = %q, want go", cfg.StreakSubject)
 	}
 	if cfg.Location.String() != "Local" {
 		t.Errorf("Location = %v, want Local", cfg.Location)

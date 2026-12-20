@@ -123,6 +123,52 @@ func (s *Storage) Day(ctx context.Context, date string) (parser.Day, error) {
 	return parser.Day{Minutes: minutes, Tasks: tasks}, nil
 }
 
+// Study — сколько минут ушло на предмет в конкретный день.
+type Study struct {
+	Date    string
+	Subject string
+	Minutes int
+}
+
+// StudyBetween возвращает записи за период, обе границы включены.
+func (s *Storage) StudyBetween(ctx context.Context, from, to string) ([]Study, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT date, subject, minutes FROM study WHERE date BETWEEN ? AND ?`, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("get study: %w", err)
+	}
+	defer rows.Close()
+
+	var result []Study
+	for rows.Next() {
+		var st Study
+		if err := rows.Scan(&st.Date, &st.Subject, &st.Minutes); err != nil {
+			return nil, fmt.Errorf("scan study: %w", err)
+		}
+		result = append(result, st)
+	}
+	return result, rows.Err()
+}
+
+// SubjectDates возвращает дни, когда предметом занимались хотя бы минуту.
+func (s *Storage) SubjectDates(ctx context.Context, subject string) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT date FROM study WHERE subject = ?`, subject)
+	if err != nil {
+		return nil, fmt.Errorf("get subject dates: %w", err)
+	}
+	defer rows.Close()
+
+	var dates []string
+	for rows.Next() {
+		var date string
+		if err := rows.Scan(&date); err != nil {
+			return nil, fmt.Errorf("scan date: %w", err)
+		}
+		dates = append(dates, date)
+	}
+	return dates, rows.Err()
+}
+
 func (s *Storage) minutes(ctx context.Context, date string) (map[string]int, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT subject, minutes FROM study WHERE date = ?`, date)

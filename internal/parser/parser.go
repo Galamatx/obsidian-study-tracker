@@ -70,14 +70,19 @@ func parseStudy(line string) (subject string, minutes int, ok bool) {
 		return "", 0, false
 	}
 
-	// "go" и "Go" должны попасть в один предмет
-	subject = strings.ToLower(strings.TrimSpace(subject))
+	subject = NormalizeSubject(subject)
 	if subject == "" {
 		return "", 0, false
 	}
 
 	minutes, ok = parseMinutes(value)
 	return subject, minutes, ok
+}
+
+// NormalizeSubject сводит "go", "Go" и " GO " к одному предмету.
+// Запросы пользователя надо прогонять через неё же, иначе "Go" в базе не найдётся.
+func NormalizeSubject(s string) string {
+	return strings.ToLower(strings.TrimSpace(s))
 }
 
 func parseMinutes(s string) (int, bool) {
