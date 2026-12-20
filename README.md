@@ -1,0 +1,89 @@
+# Obsidian Study Tracker
+
+[![CI](https://github.com/Galamatx/obsidian-study-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/Galamatx/obsidian-study-tracker/actions/workflows/ci.yml)
+
+Сервис на Go, который читает daily notes из Obsidian, считает часы учёбы и отдаёт статистику через REST API. Поправил заметку, и цифры обновились сами.
+
+## Что пишем в заметке
+
+Файл называется по дате, например `2026-01-15.md`:
+
+```markdown
+Go: 2h
+French: 30m
+System Design: 1h30m
+
+- [x] Прочитать про context
+- [ ] Написать парсер
+```
+
+Предметом может быть любое слово или фраза. Форматы времени: `2h`, `30m`, `1.5h`, `1h30m`.
+
+## Как запустить
+
+Нужен Go 1.26+.
+
+```bash
+cp .env.example .env   # укажи NOTES_DIR, папку со своими заметками
+make run
+```
+
+Без настройки сервис возьмёт пример из `testdata/vault`.
+
+Или через Docker (в `.env` укажи ещё `DOCKER_TIMEZONE`, например `Europe/Paris`):
+
+```bash
+make docker-up
+make docker-down
+```
+
+## API
+
+| Запрос | Что вернёт |
+|---|---|
+| `GET /stats/day?date=2026-01-15` | минуты по предметам за день |
+| `GET /stats/week?date=2026-01-15` | неделя с понедельника по воскресенье |
+| `GET /streak?subject=french` | сколько дней подряд был предмет |
+| `GET /tasks/today` | задачи на сегодня |
+
+Параметры необязательны: без `date` берётся сегодня, без `subject` — предмет из `STREAK_SUBJECT`.
+
+```console
+$ curl "localhost:8080/stats/day?date=2026-01-15"
+{"date":"2026-01-15","total_minutes":150,"subjects":{"french":30,"go":120}}
+```
+
+## Как устроено
+
+```mermaid
+flowchart LR
+    notes["Заметки .md"] -->|fsnotify| watcher
+    watcher --> parser
+    watcher --> storage[("SQLite")]
+    storage --> stats
+    stats --> api["REST API"]
+    storage -->|задачи| api
+```
+
+Главный источник данных — сами заметки. База нужна для быстрых запросов: её можно удалить, и сервис соберёт её заново.
+
+| Пакет | За что отвечает |
+|---|---|
+| `internal/config` | настройки из переменных окружения |
+| `internal/parser` | текст заметки → часы и задачи |
+| `internal/storage` | SQLite и миграции |
+| `internal/watcher` | первый скан и слежение за папкой |
+| `internal/stats` | день, неделя, серия |
+| `internal/api` | HTTP и JSON |
+
+## Разработка
+
+```bash
+make test   # тесты с проверкой на гонки
+make lint   # нужен golangci-lint v2
+```
+
+## Что дальше
+
+- [ ] Веб-страница с графиками
+- [ ] Telegram-бот: статистика, быстрая запись, напоминания

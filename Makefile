@@ -2,7 +2,7 @@
 -include .env
 export
 
-.PHONY: run build test lint
+.PHONY: run build test lint docker-up docker-down
 
 run: build
 	./bin/tracker
@@ -15,3 +15,9 @@ test:
 
 lint:
 	golangci-lint run
+
+docker-up:
+	docker compose up --build -d
+
+docker-down:
+	docker compose down

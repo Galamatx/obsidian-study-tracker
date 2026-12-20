@@ -96,7 +96,7 @@ func (s *Storage) Dates(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("get dates: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var dates []string
 	for rows.Next() {
@@ -137,7 +137,7 @@ func (s *Storage) StudyBetween(ctx context.Context, from, to string) ([]Study, e
 	if err != nil {
 		return nil, fmt.Errorf("get study: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var result []Study
 	for rows.Next() {
@@ -156,7 +156,7 @@ func (s *Storage) SubjectDates(ctx context.Context, subject string) ([]string, e
 	if err != nil {
 		return nil, fmt.Errorf("get subject dates: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var dates []string
 	for rows.Next() {
@@ -175,7 +175,7 @@ func (s *Storage) minutes(ctx context.Context, date string) (map[string]int, err
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	result := make(map[string]int)
 	for rows.Next() {
@@ -196,7 +196,7 @@ func (s *Storage) tasks(ctx context.Context, date string) ([]parser.Task, error)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var result []parser.Task
 	for rows.Next() {

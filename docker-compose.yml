@@ -1,0 +1,18 @@
+services:
+  tracker:
+    build: .
+    restart: unless-stopped
+    environment:
+      # В контейнере "Local" — это UTC, а не время твоего компьютера.
+      # Поэтому пояс просим указать явно.
+      TIMEZONE: ${DOCKER_TIMEZONE:?set DOCKER_TIMEZONE in .env, for example Europe/Paris}
+      STREAK_SUBJECT: ${STREAK_SUBJECT:-go}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - ${NOTES_DIR:?set NOTES_DIR in .env}:/notes:ro # заметки только читаем
+      - tracker-data:/data
+    ports:
+      - "127.0.0.1:8080:8080" # снаружи компьютера порт не виден
+
+volumes:
+  tracker-data:
