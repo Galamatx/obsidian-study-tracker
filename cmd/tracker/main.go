@@ -4,17 +4,21 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"golang.org/x/sync/errgroup"
 
 	"github.com/Galamatx/obsidian-study-tracker/internal/api"
 	"github.com/Galamatx/obsidian-study-tracker/internal/config"
+	"github.com/Galamatx/obsidian-study-tracker/internal/server"
 	"github.com/Galamatx/obsidian-study-tracker/internal/stats"
 	"github.com/Galamatx/obsidian-study-tracker/internal/storage"
 	"github.com/Galamatx/obsidian-study-tracker/internal/watcher"
+	"github.com/Galamatx/obsidian-study-tracker/internal/web"
 )
 
 func main() {
@@ -51,7 +55,13 @@ func run() error {
 
 	slog.Info("tracker started", "timezone", cfg.Location.String())
 
-	server := api.New(stats.New(store), store, cfg.Location, cfg.StreakSubject)
+	// «сейчас» в поясе из настроек, одно на всех
+	now := func() time.Time { return time.Now().In(cfg.Location) }
+	statsService := stats.New(store)
+
+	mux := http.NewServeMux()
+	api.New(statsService, store, cfg.StreakSubject, now).Register(mux)
+	web.New(statsService, store, cfg.StreakSubject, now).Register(mux)
 
 	// Если упадёт что-то одно, например порт занят, errgroup отменит ctx
 	// и остановит второе. Полуживой сервис хуже, чем честно упавший.
@@ -63,7 +73,7 @@ func run() error {
 		return nil
 	})
 	g.Go(func() error {
-		if err := server.Run(ctx, cfg.HTTPAddr); err != nil {
+		if err := server.Run(ctx, cfg.HTTPAddr, mux); err != nil {
 			return fmt.Errorf("run http server: %w", err)
 		}
 		return nil

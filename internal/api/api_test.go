@@ -1,8 +1,6 @@
 package api
 
 import (
-	"context"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -30,14 +28,15 @@ func newTest(t *testing.T, notes map[string]string) (*Server, *storage.Storage) 
 		}
 	}
 
-	s := New(stats.New(store), store, time.UTC, "go")
-	s.now = func() time.Time { return time.Date(2026, 1, 15, 12, 0, 0, 0, time.UTC) }
-	return s, store
+	now := func() time.Time { return time.Date(2026, 1, 15, 12, 0, 0, 0, time.UTC) }
+	return New(stats.New(store), store, "go", now), store
 }
 
 func request(s *Server, method, url string) *httptest.ResponseRecorder {
+	mux := http.NewServeMux()
+	s.Register(mux)
 	rec := httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, httptest.NewRequest(method, url, nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(method, url, nil))
 	return rec
 }
 
@@ -124,35 +123,5 @@ func TestDatabaseErrorIsHidden(t *testing.T) {
 		if got := strings.TrimSpace(rec.Body.String()); got != `{"error":"internal error"}` {
 			t.Errorf("%s: body = %s", url, got)
 		}
-	}
-}
-
-func TestRunStopsOnCancel(t *testing.T) {
-	s, _ := newTest(t, nil)
-	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan error, 1)
-	go func() { done <- s.Run(ctx, "127.0.0.1:0") }() // 0 — любой свободный порт
-
-	cancel()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Errorf("Run() error = %v, want nil", err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("Run() did not stop after cancel")
-	}
-}
-
-func TestRunFailsIfPortIsBusy(t *testing.T) {
-	s, _ := newTest(t, nil)
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = listener.Close() }()
-
-	if err := s.Run(t.Context(), listener.Addr().String()); err == nil {
-		t.Fatal("Run() error = nil, want error")
 	}
 }

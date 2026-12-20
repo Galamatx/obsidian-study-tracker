@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Study Tracker</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Study Tracker</h1>
+    <nav aria-label="Выбор недели">
+      <a href="/?date={{.PrevWeek}}">← Раньше</a>
+      {{if not .IsCurrent}}
+      <a href="/?date={{.NextWeek}}">Позже →</a>
+      <a href="/">Текущая неделя</a>
+      {{end}}
+    </nav>
+  </header>
+
+  <section class="tiles">
+    <div class="tile"><span>Сегодня</span><strong>{{duration .Today.Total}}</strong></div>
+    <div class="tile"><span>{{if .IsCurrent}}За эту неделю{{else}}За выбранную неделю{{end}}</span><strong>{{duration .Week.Total}}</strong></div>
+    <div class="tile"><span>{{title .Streak.Subject}}, дней подряд</span><strong>{{.Streak.Days}}</strong></div>
+  </section>
+
+  <section class="card">
+    <h2>Часы по дням <small>{{.Week.From}} – {{.Week.To}}</small></h2>
+    {{if .Week.Total}}
+    <div class="chart"><canvas id="week" role="img" aria-label="Часы учёбы по дням недели, те же данные в таблице ниже"></canvas></div>
+    <details>
+      <summary>Показать таблицей</summary>
+      <div class="scroll">
+      <table>
+        <thead><tr><th>Предмет</th>{{range .Chart.Labels}}<th>{{.}}</th>{{end}}</tr></thead>
+        <tbody>
+        {{range .Chart.Series}}<tr><th>{{.Name}}</th>{{range .Minutes}}<td>{{if .}}{{duration .}}{{else}}–{{end}}</td>{{end}}</tr>
+        {{end}}
+        </tbody>
+      </table>
+      </div>
+    </details>
+    {{else}}
+    <p class="muted">За эту неделю записей нет. Добавь в заметку строку вроде <code>Go: 2h</code>.</p>
+    {{end}}
+  </section>
+
+  <section class="card">
+    <h2>Задачи на сегодня</h2>
+    {{if .Tasks}}
+    <ul class="tasks">
+      {{range .Tasks}}<li{{if .Done}} class="done"{{end}}><span aria-hidden="true">{{if .Done}}✓{{else}}○{{end}}</span> {{.Text}}</li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="muted">На сегодня задач нет.</p>
+    {{end}}
+  </section>
+</main>
+{{if .Week.Total}}
+<script src="/static/chart.umd.js"></script>
+<script>const weekData = {{.Chart}};</script>
+<script src="/static/page.js"></script>
+{{end}}
+</body>
+</html>

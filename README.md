@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/Galamatx/obsidian-study-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/Galamatx/obsidian-study-tracker/actions/workflows/ci.yml)
 
-Сервис на Go, который читает daily notes из Obsidian, считает часы учёбы и отдаёт статистику через REST API. Поправил заметку, и цифры обновились сами.
+Сервис на Go, который читает daily notes из Obsidian, считает часы учёбы и показывает прогресс на странице с графиком и через REST API. Поправил заметку, и цифры обновились сами.
+
+![Страница с графиком недели, демо-данные](docs/screenshot.png)
 
 ## Что пишем в заметке
 
@@ -28,7 +30,7 @@ cp .env.example .env   # укажи NOTES_DIR, папку со своими за
 make run
 ```
 
-Без настройки сервис возьмёт пример из `testdata/vault`.
+Потом открой http://localhost:8080. Без настройки сервис возьмёт пример из `testdata/vault`, он за январь: http://localhost:8080/?date=2026-01-15.
 
 Или через Docker (в `.env` укажи ещё `DOCKER_TIMEZONE`, например `Europe/Paris`):
 
@@ -62,7 +64,9 @@ flowchart LR
     watcher --> storage[("SQLite")]
     storage --> stats
     stats --> api["REST API"]
+    stats --> web["Веб-страница"]
     storage -->|задачи| api
+    storage -->|задачи| web
 ```
 
 Главный источник данных — сами заметки. База нужна для быстрых запросов: её можно удалить, и сервис соберёт её заново.
@@ -74,7 +78,9 @@ flowchart LR
 | `internal/storage` | SQLite и миграции |
 | `internal/watcher` | первый скан и слежение за папкой |
 | `internal/stats` | день, неделя, серия |
-| `internal/api` | HTTP и JSON |
+| `internal/api` | REST API в JSON |
+| `internal/web` | страница с графиком (html/template + Chart.js) |
+| `internal/server` | запуск и остановка HTTP-сервера |
 
 ## Разработка
 
@@ -85,5 +91,4 @@ make lint   # нужен golangci-lint v2
 
 ## Что дальше
 
-- [ ] Веб-страница с графиками
 - [ ] Telegram-бот: статистика, быстрая запись, напоминания
