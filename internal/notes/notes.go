@@ -14,13 +14,14 @@ import (
 )
 
 var (
+	ErrNoTask     = errors.New("task not found")
 	ErrBadSubject = errors.New("bad subject name")
 	ErrTooMuch    = errors.New("more than 24 hours a day")
 )
 
 type Writer struct {
 	dir string
-	mu  sync.Mutex // два сообщения подряд не должны затереть друг друга
+	mu  sync.Mutex // две записи сразу не должны затереть друг друга
 }
 
 func NewWriter(dir string) *Writer {
@@ -57,6 +58,34 @@ func (w *Writer) AddTime(date, subject string, minutes int) (int, error) {
 		return 0, fmt.Errorf("write note: %w", err)
 	}
 	return total, nil
+}
+
+// SetTaskDone ставит или снимает галочку и возвращает, как день выглядит теперь.
+// Из базы это брать рано: watcher обновит её только через долю секунды.
+func (w *Writer) SetTaskDone(date, taskID string, done bool) (parser.Day, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	path := filepath.Join(w.dir, date+".md")
+	old, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return parser.Day{}, ErrNoTask
+	}
+	if err != nil {
+		return parser.Day{}, fmt.Errorf("read note: %w", err)
+	}
+
+	updated, err := markTask(string(old), taskID, done)
+	if err != nil {
+		return parser.Day{}, err
+	}
+	// кнопку могли нажать дважды, тогда и писать нечего
+	if updated != string(old) {
+		if err := replaceFile(path, updated); err != nil {
+			return parser.Day{}, fmt.Errorf("write note: %w", err)
+		}
+	}
+	return parser.Parse(updated), nil
 }
 
 // replaceFile пишет во временный файл рядом и подменяет им старый.

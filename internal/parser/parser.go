@@ -3,6 +3,8 @@
 package parser
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"math"
 	"regexp"
 	"strings"
@@ -13,6 +15,13 @@ import (
 type Task struct {
 	Text string
 	Done bool
+}
+
+// ID — короткий отпечаток текста. Номер строки не подошёл бы: задачу добавили
+// выше, номера сдвинулись, и кнопка в старом сообщении отметила бы чужую.
+func (t Task) ID() string {
+	sum := sha256.Sum256([]byte(t.Text))
+	return hex.EncodeToString(sum[:4])
 }
 
 type Day struct {

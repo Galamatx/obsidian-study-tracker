@@ -116,3 +116,60 @@ func TestAddTimeConcurrently(t *testing.T) {
 		t.Errorf("%d files in folder, want 1: temp files left", len(files))
 	}
 }
+
+func TestMarkTask(t *testing.T) {
+	id := parser.Task{Text: "Читать [главу]"}.ID()
+
+	tests := []struct {
+		name    string
+		content string
+		done    bool
+		want    string
+	}{
+		{"done", "a\n- [ ] Читать [главу]\n- [ ] b\n", true, "a\n- [x] Читать [главу]\n- [ ] b\n"},
+		{"undo", "- [x] Читать [главу]", false, "- [ ] Читать [главу]"},
+		{"upper case mark", "- [X] Читать [главу]", false, "- [ ] Читать [главу]"},
+		{"already done", "- [x] Читать [главу]", true, "- [x] Читать [главу]"},
+		{"nested, windows", "\t- [ ] Читать [главу]\r\n", true, "\t- [x] Читать [главу]\r\n"},
+		{"second of two same", "- [x] Читать [главу]\n- [ ] Читать [главу]", true, "- [x] Читать [главу]\n- [x] Читать [главу]"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := markTask(tt.content, id, tt.done)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Errorf("markTask() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+
+	if _, err := markTask("- [ ] другое", id, true); !errors.Is(err, ErrNoTask) {
+		t.Errorf("error = %v, want ErrNoTask", err)
+	}
+}
+
+func TestSetTaskDone(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "2026-01-15.md")
+	if err := os.WriteFile(path, []byte("go_hours: 1\n- [ ] a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w := NewWriter(dir)
+	id := parser.Task{Text: "a"}.ID()
+
+	day, err := w.SetTaskDone("2026-01-15", id, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !day.Tasks[0].Done || day.Minutes["go"] != 60 {
+		t.Errorf("day = %+v, want done task and 60 minutes", day)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "go_hours: 1\n- [x] a\n" {
+		t.Errorf("note = %q", got)
+	}
+	if _, err := w.SetTaskDone("2026-01-16", id, true); !errors.Is(err, ErrNoTask) {
+		t.Errorf("missing note: error = %v, want ErrNoTask", err)
+	}
+}
