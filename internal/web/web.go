@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Galamatx/obsidian-study-tracker/internal/format"
 	"github.com/Galamatx/obsidian-study-tracker/internal/parser"
 	"github.com/Galamatx/obsidian-study-tracker/internal/stats"
 	"github.com/Galamatx/obsidian-study-tracker/internal/storage"
@@ -22,8 +23,8 @@ var files embed.FS
 // Шаблон вшит в бинарник, так что Must упадёт разве что у разработчика,
 // на первом же запуске тестов.
 var page = template.Must(template.New("page.html").Funcs(template.FuncMap{
-	"duration": formatMinutes,
-	"title":    title,
+	"duration": format.Minutes,
+	"title":    format.Title,
 }).ParseFS(files, "page.html"))
 
 type Server struct {

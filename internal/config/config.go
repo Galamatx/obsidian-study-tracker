@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -17,6 +18,9 @@ type Config struct {
 	Location *time.Location // часовой пояс, по которому определяется «сегодня»
 	LogLevel slog.Level
 
+	TelegramToken  string // пустой — бот выключен
+	TelegramChatID int64  // кому бот отвечает, 0 — ещё не настроен
+
 	StreakSubject string // по какому предмету считаем серию, если не попросили другой
 }
 
@@ -27,6 +31,7 @@ func Load() (Config, error) {
 		DBPath:   getEnv("DB_PATH", "tracker.db"),
 		HTTPAddr: getEnv("HTTP_ADDR", "localhost:8080"),
 
+		TelegramToken: os.Getenv("TELEGRAM_TOKEN"),
 		StreakSubject: getEnv("STREAK_SUBJECT", "go"),
 	}
 
@@ -48,6 +53,13 @@ func Load() (Config, error) {
 
 	if err := cfg.LogLevel.UnmarshalText([]byte(getEnv("LOG_LEVEL", "info"))); err != nil {
 		return Config{}, fmt.Errorf("parse LOG_LEVEL: %w", err)
+	}
+
+	if value := os.Getenv("TELEGRAM_CHAT_ID"); value != "" {
+		cfg.TelegramChatID, err = strconv.ParseInt(value, 10, 64)
+		if err != nil {
+			return Config{}, fmt.Errorf("parse TELEGRAM_CHAT_ID: %w", err)
+		}
 	}
 
 	return cfg, nil

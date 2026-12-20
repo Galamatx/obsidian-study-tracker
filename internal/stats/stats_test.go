@@ -3,6 +3,7 @@ package stats
 import (
 	"maps"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -145,5 +146,12 @@ func TestDayUsesTimezoneOfArgument(t *testing.T) {
 	}
 	if got.Date != "2026-01-16" {
 		t.Errorf("Date = %s, want 2026-01-16", got.Date)
+	}
+}
+
+func TestTopSubjects(t *testing.T) {
+	got := TopSubjects(map[string]int{"french": 30, "go": 120, "algorithms": 30})
+	if want := []string{"go", "algorithms", "french"}; !slices.Equal(got, want) {
+		t.Errorf("TopSubjects() = %v, want %v", got, want)
 	}
 }

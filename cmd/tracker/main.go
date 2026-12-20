@@ -13,6 +13,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/Galamatx/obsidian-study-tracker/internal/api"
+	"github.com/Galamatx/obsidian-study-tracker/internal/bot"
 	"github.com/Galamatx/obsidian-study-tracker/internal/config"
 	"github.com/Galamatx/obsidian-study-tracker/internal/server"
 	"github.com/Galamatx/obsidian-study-tracker/internal/stats"
@@ -78,6 +79,18 @@ func run() error {
 		}
 		return nil
 	})
+	if cfg.TelegramToken != "" {
+		tg, err := bot.New(cfg.TelegramToken, cfg.TelegramChatID, statsService, store, cfg.StreakSubject, now)
+		if err != nil {
+			return fmt.Errorf("create bot: %w", err)
+		}
+		g.Go(func() error {
+			tg.Run(ctx)
+			return nil
+		})
+	} else {
+		slog.Info("telegram bot is off, TELEGRAM_TOKEN is empty")
+	}
 	if err := g.Wait(); err != nil {
 		return err
 	}

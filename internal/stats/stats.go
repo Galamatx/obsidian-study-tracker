@@ -3,7 +3,10 @@
 package stats
 
 import (
+	"cmp"
 	"context"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/Galamatx/obsidian-study-tracker/internal/parser"
@@ -94,6 +97,17 @@ func (s *Service) Streak(ctx context.Context, subject string, today time.Time) (
 		day = day.AddDate(0, 0, -1)
 	}
 	return streak, nil
+}
+
+// TopSubjects сортирует предметы: где больше минут, тот и первый.
+// Порядок в map случайный, без сортировки список каждый раз бы перемешивался.
+func TopSubjects(subjects map[string]int) []string {
+	return slices.SortedFunc(maps.Keys(subjects), func(a, b string) int {
+		return cmp.Or(
+			cmp.Compare(subjects[b], subjects[a]),
+			cmp.Compare(a, b), // поровну — по алфавиту
+		)
+	})
 }
 
 // days собирает count дней подряд. Дни без записей остаются с нулём,

@@ -122,19 +122,3 @@ func TestBuildChartFoldsExtraSubjects(t *testing.T) {
 		t.Errorf("other = %d minutes, want 3", last.Minutes[0])
 	}
 }
-
-func TestFormatMinutes(t *testing.T) {
-	for minutes, want := range map[int]string{0: "0 мин", 45: "45 мин", 120: "2 ч", 90: "1 ч 30 мин"} {
-		if got := formatMinutes(minutes); got != want {
-			t.Errorf("formatMinutes(%d) = %q, want %q", minutes, got, want)
-		}
-	}
-}
-
-func TestTitle(t *testing.T) {
-	for in, want := range map[string]string{"go": "Go", "математика": "Математика", "": ""} {
-		if got := title(in); got != want {
-			t.Errorf("title(%q) = %q, want %q", in, got, want)
-		}
-	}
-}

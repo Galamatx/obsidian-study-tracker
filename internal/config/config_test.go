@@ -9,7 +9,8 @@ import (
 // setEnv задаёт все переменные, чтобы тест не зависел от окружения машины.
 func setEnv(t *testing.T, env map[string]string) {
 	t.Helper()
-	for _, key := range []string{"NOTES_DIR", "DB_PATH", "HTTP_ADDR", "TIMEZONE", "LOG_LEVEL", "STREAK_SUBJECT"} {
+	for _, key := range []string{"NOTES_DIR", "DB_PATH", "HTTP_ADDR", "TIMEZONE", "LOG_LEVEL", "STREAK_SUBJECT",
+		"TELEGRAM_TOKEN", "TELEGRAM_CHAT_ID"} {
 		t.Setenv(key, env[key])
 	}
 }
@@ -52,6 +53,7 @@ func TestLoadErrors(t *testing.T) {
 		{"no notes dir", map[string]string{}},
 		{"notes dir does not exist", map[string]string{"NOTES_DIR": filepath.Join(dir, "missing")}},
 		{"bad timezone", map[string]string{"NOTES_DIR": dir, "TIMEZONE": "Mars/Base"}},
+		{"bad chat id", map[string]string{"NOTES_DIR": dir, "TELEGRAM_CHAT_ID": "@me"}},
 		{"bad log level", map[string]string{"NOTES_DIR": dir, "LOG_LEVEL": "loud"}},
 	}
 

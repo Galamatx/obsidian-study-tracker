@@ -1,13 +1,7 @@
 package web
 
 import (
-	"cmp"
-	"fmt"
-	"maps"
-	"slices"
-	"unicode"
-	"unicode/utf8"
-
+	"github.com/Galamatx/obsidian-study-tracker/internal/format"
 	"github.com/Galamatx/obsidian-study-tracker/internal/stats"
 )
 
@@ -29,14 +23,7 @@ type series struct {
 }
 
 func buildChart(week stats.Week) chart {
-	// Порядок в map случайный, и цвета прыгали бы при каждом обновлении.
-	// Поэтому сортируем: сначала где больше минут, при равенстве по алфавиту.
-	subjects := slices.SortedFunc(maps.Keys(week.Subjects), func(a, b string) int {
-		return cmp.Or(
-			cmp.Compare(week.Subjects[b], week.Subjects[a]),
-			cmp.Compare(a, b),
-		)
-	})
+	subjects := stats.TopSubjects(week.Subjects)
 
 	c := chart{Labels: make([]string, 0, len(week.Days)), Series: []series{}}
 	for i, day := range week.Days {
@@ -45,7 +32,7 @@ func buildChart(week stats.Week) chart {
 
 	for i, subject := range subjects {
 		if i <= maxSubjects {
-			name, other := title(subject), false
+			name, other := format.Title(subject), false
 			if i == maxSubjects {
 				name, other = "Другое", true
 			}
@@ -57,26 +44,4 @@ func buildChart(week stats.Week) chart {
 		}
 	}
 	return c
-}
-
-func formatMinutes(minutes int) string {
-	h, m := minutes/60, minutes%60
-	switch {
-	case h == 0:
-		return fmt.Sprintf("%d мин", m)
-	case m == 0:
-		return fmt.Sprintf("%d ч", h)
-	default:
-		return fmt.Sprintf("%d ч %d мин", h, m)
-	}
-}
-
-// title делает первую букву заглавной. Через руны, а не байты:
-// кириллическая буква занимает два байта, и s[:1] её бы разрезал.
-func title(s string) string {
-	r, size := utf8.DecodeRuneInString(s)
-	if size == 0 {
-		return ""
-	}
-	return string(unicode.ToUpper(r)) + s[size:]
 }
