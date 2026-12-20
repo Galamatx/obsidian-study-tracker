@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/fsnotify/fsnotify v1.10.1
+	golang.org/x/sync v0.25.0
 	modernc.org/sqlite v1.64.0
 )
 

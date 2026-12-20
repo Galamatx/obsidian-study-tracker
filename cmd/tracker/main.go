@@ -8,7 +8,11 @@ import (
 	"os/signal"
 	"syscall"
 
+	"golang.org/x/sync/errgroup"
+
+	"github.com/Galamatx/obsidian-study-tracker/internal/api"
 	"github.com/Galamatx/obsidian-study-tracker/internal/config"
+	"github.com/Galamatx/obsidian-study-tracker/internal/stats"
 	"github.com/Galamatx/obsidian-study-tracker/internal/storage"
 	"github.com/Galamatx/obsidian-study-tracker/internal/watcher"
 )
@@ -47,9 +51,25 @@ func run() error {
 
 	slog.Info("tracker started", "timezone", cfg.Location.String())
 
-	// Run блокируется, пока не придёт сигнал остановки
-	if err := watcher.New(cfg.NotesDir, store).Run(ctx); err != nil {
-		return fmt.Errorf("run watcher: %w", err)
+	server := api.New(stats.New(store), store, cfg.Location, cfg.StreakSubject)
+
+	// Если упадёт что-то одно, например порт занят, errgroup отменит ctx
+	// и остановит второе. Полуживой сервис хуже, чем честно упавший.
+	g, ctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		if err := watcher.New(cfg.NotesDir, store).Run(ctx); err != nil {
+			return fmt.Errorf("run watcher: %w", err)
+		}
+		return nil
+	})
+	g.Go(func() error {
+		if err := server.Run(ctx, cfg.HTTPAddr); err != nil {
+			return fmt.Errorf("run http server: %w", err)
+		}
+		return nil
+	})
+	if err := g.Wait(); err != nil {
+		return err
 	}
 
 	slog.Info("tracker stopped")

@@ -11,22 +11,22 @@ import (
 )
 
 type Day struct {
-	Date     string
-	Total    int            // минуты по всем предметам
-	Subjects map[string]int // предмет -> минуты
+	Date     string         `json:"date"`
+	Total    int            `json:"total_minutes"`
+	Subjects map[string]int `json:"subjects"` // предмет -> минуты
 }
 
 type Week struct {
-	From     string
-	To       string
-	Total    int
-	Subjects map[string]int
-	Days     []Day // всегда семь, с понедельника, пустые тоже
+	From     string         `json:"from"`
+	To       string         `json:"to"`
+	Total    int            `json:"total_minutes"`
+	Subjects map[string]int `json:"subjects"`
+	Days     []Day          `json:"days"` // всегда семь, с понедельника, пустые тоже
 }
 
 type Streak struct {
-	Subject string
-	Days    int
+	Subject string `json:"subject"`
+	Days    int    `json:"days"`
 }
 
 // Service сам не спрашивает, который час: «сегодня» ему передают.

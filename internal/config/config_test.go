@@ -28,8 +28,8 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.DBPath != "tracker.db" {
 		t.Errorf("DBPath = %q, want tracker.db", cfg.DBPath)
 	}
-	if cfg.HTTPAddr != ":8080" {
-		t.Errorf("HTTPAddr = %q, want :8080", cfg.HTTPAddr)
+	if cfg.HTTPAddr != "localhost:8080" {
+		t.Errorf("HTTPAddr = %q, want localhost:8080", cfg.HTTPAddr)
 	}
 	if cfg.StreakSubject != "go" {
 		t.Errorf("StreakSubject = %q, want go", cfg.StreakSubject)

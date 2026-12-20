@@ -13,7 +13,7 @@ import (
 type Config struct {
 	NotesDir string         // папка с daily notes
 	DBPath   string         // файл SQLite
-	HTTPAddr string         // адрес HTTP-сервера, например ":8080"
+	HTTPAddr string         // адрес HTTP-сервера, например "localhost:8080"
 	Location *time.Location // часовой пояс, по которому определяется «сегодня»
 	LogLevel slog.Level
 
@@ -25,7 +25,7 @@ func Load() (Config, error) {
 	cfg := Config{
 		NotesDir: os.Getenv("NOTES_DIR"),
 		DBPath:   getEnv("DB_PATH", "tracker.db"),
-		HTTPAddr: getEnv("HTTP_ADDR", ":8080"),
+		HTTPAddr: getEnv("HTTP_ADDR", "localhost:8080"),
 
 		StreakSubject: getEnv("STREAK_SUBJECT", "go"),
 	}
